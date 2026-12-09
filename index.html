@@ -1,0 +1,164 @@
+
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>COASA TOOL HUB</title>
+
+<style>
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  padding: 30px 18px;
+  min-height: 100vh;
+  background: #080d18;
+  color: #fff;
+  font-family: "Segoe UI", sans-serif;
+}
+
+header {
+  text-align: center;
+  margin: 35px 0 45px;
+}
+
+header h1 {
+  font-size: clamp(32px, 6vw, 58px);
+  color: #00eaff;
+  text-shadow: 0 0 12px #00eaff, 0 0 35px #008cff;
+  margin-bottom: 12px;
+}
+
+header p {
+  color: #a9c7dc;
+  font-size: 16px;
+}
+
+.container {
+  max-width: 1100px;
+  margin: auto;
+}
+
+.tools {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 22px;
+}
+
+.tool {
+  display: block;
+  padding: 27px 22px;
+  min-height: 165px;
+  background: #101b2d;
+  border: 1px solid #087eaa;
+  border-radius: 16px;
+  color: white;
+  text-decoration: none;
+  transition: 0.25s;
+  box-shadow: 0 0 12px #003c65;
+}
+
+.tool:hover {
+  transform: translateY(-7px);
+  border-color: #00eaff;
+  box-shadow: 0 0 15px #00bfff, 0 0 35px #005b9c;
+  background: #14263d;
+}
+
+.icon {
+  font-size: 34px;
+  margin-bottom: 13px;
+}
+
+.tool h2 {
+  color: #00eaff;
+  margin: 0 0 10px;
+  font-size: 21px;
+}
+
+.tool p {
+  color: #b5c8dc;
+  margin: 0;
+  line-height: 1.6;
+  font-size: 14px;
+}
+
+footer {
+  text-align: center;
+  color: #66849e;
+  margin-top: 55px;
+  font-size: 13px;
+}
+</style>
+</head>
+
+<body>
+
+<header>
+  <h1>COASA TOOL HUB</h1>
+  <p>便利なHTMLツールを、ここからまとめて起動！</p>
+</header>
+
+<main class="container">
+  <div class="tools">
+
+    <a class="tool" href="https://kichikawa1164-del.github.io/bennrihtml/bibunnsekibunn.html">
+      <div class="icon">∫</div>
+      <h2>微分積分計算機</h2>
+      <p>微分・積分を計算するツール</p>
+    </a>
+
+    <a class="tool" href="https://kichikawa1164-del.github.io/bennrihtml/kara-pikka-.html">
+      <div class="icon">🎨</div>
+      <h2>カラーピッカー</h2>
+      <p>色を選んでカラーコードを取得</p>
+    </a>
+
+    <a class="tool" href="https://kichikawa1164-del.github.io/bennrihtml/keisannki.html">
+      <div class="icon">🔢</div>
+      <h2>巨大数計算機</h2>
+      <p>大きな整数を計算するBIGINT電卓</p>
+    </a>
+
+    <a class="tool" href="https://kichikawa1164-del.github.io/bennrihtml/soinnsuu.html">
+      <div class="icon">🔍</div>
+      <h2>素因数分解</h2>
+      <p>数を素因数に分解するツール</p>
+    </a>
+
+    <a class="tool" href="https://kichikawa1164-del.github.io/bennrihtml/じっぷふぁいる.html">
+      <div class="icon">📦</div>
+      <h2>ZIPファイルメーカー</h2>
+      <p>ファイルをZIP形式にまとめる</p>
+    </a>
+
+    <a class="tool" href="https://kichikawa1164-del.github.io/bennrihtml/そすうみつけたい.html">
+      <div class="icon">🧮</div>
+      <h2>素数ジェネレーター</h2>
+      <p>指定した範囲の素数を探す</p>
+    </a>
+
+    <a class="tool" href="https://kichikawa1164-del.github.io/bennrihtml/円周率.html">
+      <div class="icon">π</div>
+      <h2>円周率計算機</h2>
+      <p>円周率を指定した桁数まで計算</p>
+    </a>
+
+    <a class="tool" href="https://kichikawa1164-del.github.io/bennrihtml/本格的ドット絵.html">
+      <div class="icon">🟦</div>
+      <h2>本格的ドット絵エディター</h2>
+      <p>ドット絵を描いて保存できる</p>
+    </a>
+
+  </div>
+</main>
+
+<footer>
+  © kichikawa1164-del TOOL HUB
+</footer>
+
+</body>
+</html>
