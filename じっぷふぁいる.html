@@ -100,9 +100,23 @@ button:disabled{opacity:.4;cursor:not-allowed}
   transition:width .15s;
 }
 .small{color:#8ba9c7;font-size:13px}
+
+/* TOOL HUBへ戻るボタン */
+.hub-back{
+ position:fixed;top:14px;left:14px;z-index:9999;
+ display:inline-flex;align-items:center;gap:6px;
+ padding:10px 15px;border:1px solid #00cfff;border-radius:9px;
+ background:rgba(5,15,30,.94);color:#00eaff;
+ font:600 14px/1.2 Arial,Meiryo,sans-serif;text-decoration:none;
+ box-shadow:0 0 12px #00bfff55;transition:.2s;
+}
+.hub-back:hover{background:#00cfff;color:#00101c;box-shadow:0 0 18px #00eaff;transform:translateY(-2px)}
+@media(max-width:600px){.hub-back{top:8px;left:8px;padding:8px 11px;font-size:12px}}
+
 </style>
 </head>
 <body>
+<a class="hub-back" href="./index.html" aria-label="TOOL HUBに戻る">← TOOL HUBに戻る</a>
 <div class="container">
   <h1>NEON ZIP MAKER</h1>
   <p class="subtitle">ファイルをまとめてZIPに圧縮！</p>
