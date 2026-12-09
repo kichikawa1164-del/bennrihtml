@@ -1,0 +1,612 @@
+
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PIXEL GRID ART STUDIO</title>
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;padding:18px;
+ background:#171923;color:#eee;
+ font-family:Arial,sans-serif;
+}
+h1{color:#75e6ff}
+.panel{
+ background:#242938;
+ border:1px solid #46516b;
+ border-radius:12px;
+ padding:14px;margin-bottom:14px;
+}
+.row{
+ display:flex;flex-wrap:wrap;
+ align-items:center;gap:8px;
+}
+button,input,select{
+ background:#171c29;color:white;
+ border:1px solid #66748f;
+ border-radius:6px;padding:8px;
+}
+button{cursor:pointer}
+button:hover{background:#34435c}
+button.active{background:#176b9b}
+input[type=range]{accent-color:#55cfff}
+label{font-size:13px}
+#workspace{
+ background:#11151e;
+ border:1px solid #53627d;
+ border-radius:10px;
+ padding:14px;
+ overflow:auto;
+ max-width:100%;
+ max-height:70vh;
+}
+#canvas{
+ display:block;
+ image-rendering:pixelated;
+ touch-action:none;
+ cursor:crosshair;
+}
+#info{color:#82e5ff}
+.tool{min-width:75px}
+</style>
+</head>
+<body>
+
+<h1>🎨 PIXEL GRID ART STUDIO</h1>
+
+<div class="panel">
+<h3>📐 マス目の設定</h3>
+<div class="row">
+<label>横のマス数
+<input id="gridW" type="number" value="32" min="1" max="500">
+</label>
+<label>縦のマス数
+<input id="gridH" type="number" value="32" min="1" max="500">
+</label>
+<button id="applyGrid">マス目を作成</button>
+</div>
+<p id="info">32 × 32 マス</p>
+</div>
+
+<div class="panel">
+<h3>🖥️ 画面サイズ・マスの大きさ</h3>
+<div class="row">
+<label>表示幅(px)
+<input id="viewW" type="number" value="640" min="50" max="3000">
+</label>
+<label>表示高さ(px)
+<input id="viewH" type="number" value="640" min="50" max="3000">
+</label>
+<button id="applyView">画面サイズ適用</button>
+</div>
+<div class="row">
+<label>マスの大きさ
+<input id="cellSize" type="range" min="4" max="80" value="20">
+<span id="cellValue">20px</span>
+</label>
+<label>
+<input type="checkbox" id="gridVisible" checked>
+マス目の線を表示
+</label>
+</div>
+</div>
+
+<div class="panel">
+<h3>🖌️ ツール</h3>
+<div class="row">
+<button class="tool active" data-tool="pen">✏️ ペン</button>
+<button class="tool" data-tool="eraser">消しゴム</button>
+<button class="tool" data-tool="fill">🪣 塗りつぶし</button>
+<button class="tool" data-tool="eyedropper">スポイト</button>
+<button class="tool" data-tool="line">直線</button>
+<button class="tool" data-tool="rect">四角形</button>
+<button class="tool" data-tool="circle">円</button>
+</div>
+</div>
+
+<div class="panel">
+<h3>🌈 色の設定</h3>
+<div class="row">
+<label>色
+<input type="color" id="color" value="#00aaff">
+</label>
+<label>HEX
+<input id="hex" value="#00aaff" maxlength="7">
+</label>
+<button id="applyHex">色を適用</button>
+</div>
+<div class="row" id="swatches"></div>
+</div>
+
+<div class="panel">
+<h3>⚙️ 編集</h3>
+<div class="row">
+<button id="undo">↶ Undo</button>
+<button id="redo">↷ Redo</button>
+<button id="clear">全消去</button>
+<button id="png">PNG保存</button>
+<button id="jsonSave">JSON保存</button>
+<label>JSON読み込み
+<input id="jsonLoad" type="file" accept=".json">
+</label>
+</div>
+</div>
+
+<div class="panel">
+<h3>🖼️ ドット絵キャンバス</h3>
+<div id="workspace">
+<canvas id="canvas"></canvas>
+</div>
+<p>1マスずつクリック・ドラッグして塗れるよ！</p>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const canvas=$("canvas");
+const ctx=canvas.getContext("2d");
+
+let W=32,H=32;
+let pixels=[];
+let color="#00aaff";
+let tool="pen";
+let drawing=false;
+let start=null;
+let undoStack=[],redoStack=[];
+let cellSize=20;
+let viewW=640,viewH=640;
+
+function makeGrid(w,h){
+ return Array.from({length:h},()=>Array(w).fill(null));
+}
+
+function saveUndo(){
+ undoStack.push(JSON.stringify(pixels));
+ if(undoStack.length>50)undoStack.shift();
+ redoStack=[];
+}
+
+function draw(){
+ const width=W*cellSize;
+ const height=H*cellSize;
+
+ canvas.width=width;
+ canvas.height=height;
+
+ // 背景
+ ctx.fillStyle="#ffffff";
+ ctx.fillRect(0,0,width,height);
+
+ // マスを1個ずつ描画
+ for(let y=0;y<H;y++){
+  for(let x=0;x<W;x++){
+   const c=pixels[y][x];
+
+   if(c){
+    ctx.fillStyle=c;
+    ctx.fillRect(
+     x*cellSize,
+     y*cellSize,
+     cellSize,
+     cellSize
+    );
+   }
+  }
+ }
+
+ // 独立したマス目の境界線
+ if($("gridVisible").checked){
+  ctx.beginPath();
+  ctx.strokeStyle="#777777";
+  ctx.lineWidth=0.7;
+
+  for(let x=0;x<=W;x++){
+   const px=x*cellSize+0.5;
+   ctx.moveTo(px,0);
+   ctx.lineTo(px,height);
+  }
+
+  for(let y=0;y<=H;y++){
+   const py=y*cellSize+0.5;
+   ctx.moveTo(0,py);
+   ctx.lineTo(width,py);
+  }
+
+  ctx.stroke();
+ }
+
+ canvas.style.width=width+"px";
+ canvas.style.height=height+"px";
+
+ $("info").textContent=
+  W+" × "+H+" マス / 合計 "+(W*H)+" マス";
+}
+
+function getCell(e){
+ const rect=canvas.getBoundingClientRect();
+
+ const x=Math.floor(
+  (e.clientX-rect.left)/rect.width*W
+ );
+ const y=Math.floor(
+  (e.clientY-rect.top)/rect.height*H
+ );
+
+ return {
+  x:Math.max(0,Math.min(W-1,x)),
+  y:Math.max(0,Math.min(H-1,y))
+ };
+}
+
+function put(x,y,c=color){
+ if(x>=0&&x<W&&y>=0&&y<H){
+  pixels[y][x]=c;
+ }
+}
+
+function line(x0,y0,x1,y1,c){
+ let dx=Math.abs(x1-x0);
+ let dy=Math.abs(y1-y0);
+ let sx=x0<x1?1:-1;
+ let sy=y0<y1?1:-1;
+ let err=dx-dy;
+
+ while(true){
+  put(x0,y0,c);
+  if(x0===x1&&y0===y1)break;
+
+  const e=2*err;
+
+  if(e>-dy){err-=dy;x0+=sx;}
+  if(e<dx){err+=dx;y0+=sy;}
+ }
+}
+
+function rectangle(x0,y0,x1,y1,c){
+ const l=Math.min(x0,x1);
+ const r=Math.max(x0,x1);
+ const t=Math.min(y0,y1);
+ const b=Math.max(y0,y1);
+
+ for(let x=l;x<=r;x++){
+  put(x,t,c);
+  put(x,b,c);
+ }
+ for(let y=t;y<=b;y++){
+  put(l,y,c);
+  put(r,y,c);
+ }
+}
+
+function circle(x0,y0,x1,y1,c){
+ const rx=Math.abs(x1-x0)/2;
+ const ry=Math.abs(y1-y0)/2;
+ const cx=(x0+x1)/2;
+ const cy=(y0+y1)/2;
+
+ if(rx===0||ry===0){
+  line(x0,y0,x1,y1,c);
+  return;
+ }
+
+ const left=Math.min(x0,x1);
+ const right=Math.max(x0,x1);
+ const top=Math.min(y0,y1);
+ const bottom=Math.max(y0,y1);
+
+ for(let y=top;y<=bottom;y++){
+  for(let x=left;x<=right;x++){
+   const dx=(x-cx)/rx;
+   const dy=(y-cy)/ry;
+
+   if(Math.abs(dx*dx+dy*dy-1)<0.35){
+    put(x,y,c);
+   }
+  }
+ }
+}
+
+function fill(x,y,c){
+ const target=pixels[y][x];
+ if(target===c)return;
+
+ const stack=[[x,y]];
+ const visited=new Set();
+
+ while(stack.length){
+  const [px,py]=stack.pop();
+  const key=px+","+py;
+
+  if(visited.has(key))continue;
+  visited.add(key);
+
+  if(px<0||px>=W||py<0||py>=H)continue;
+  if(pixels[py][px]!==target)continue;
+
+  pixels[py][px]=c;
+
+  stack.push(
+   [px+1,py],[px-1,py],
+   [px,py+1],[px,py-1]
+  );
+ }
+}
+
+function setColor(c){
+ if(!/^#[0-9a-f]{6}$/i.test(c))return;
+ color=c.toLowerCase();
+ $("color").value=color;
+ $("hex").value=color;
+}
+
+function setTool(t){
+ tool=t;
+ document.querySelectorAll(".tool").forEach(b=>{
+  b.classList.toggle("active",b.dataset.tool===t);
+ });
+}
+
+document.querySelectorAll(".tool").forEach(b=>{
+ b.onclick=()=>setTool(b.dataset.tool);
+});
+
+function begin(e){
+ e.preventDefault();
+ const p=getCell(e);
+
+ if(tool==="eyedropper"){
+  setColor(pixels[p.y][p.x]||"#ffffff");
+  return;
+ }
+
+ saveUndo();
+
+ if(tool==="fill"){
+  fill(p.x,p.y,color);
+  draw();
+  return;
+ }
+
+ if(tool==="pen"||tool==="eraser"){
+  drawing=true;
+  canvas.setPointerCapture(e.pointerId);
+  paint(p);
+  return;
+ }
+
+ drawing=true;
+ start=p;
+ canvas.setPointerCapture(e.pointerId);
+}
+
+function paint(p){
+ put(p.x,p.y,tool==="eraser"?null:color);
+ draw();
+}
+
+function move(e){
+ if(!drawing)return;
+ if(tool!=="pen"&&tool!=="eraser")return;
+ paint(getCell(e));
+}
+
+function end(e){
+ if(!drawing)return;
+ drawing=false;
+
+ if(start){
+  const p=getCell(e);
+
+  if(tool==="line"){
+   line(start.x,start.y,p.x,p.y,color);
+  }
+  if(tool==="rect"){
+   rectangle(start.x,start.y,p.x,p.y,color);
+  }
+  if(tool==="circle"){
+   circle(start.x,start.y,p.x,p.y,color);
+  }
+ }
+
+ start=null;
+ draw();
+}
+
+canvas.addEventListener("pointerdown",begin);
+canvas.addEventListener("pointermove",move);
+canvas.addEventListener("pointerup",end);
+canvas.addEventListener("pointercancel",end);
+
+$("applyGrid").onclick=()=>{
+ const w=Math.floor(Number($("gridW").value));
+ const h=Math.floor(Number($("gridH").value));
+
+ if(!Number.isInteger(w)||!Number.isInteger(h)||
+ w<1||h<1||w>500||h>500){
+  alert("1〜500の範囲で入力してね");
+  return;
+ }
+
+ saveUndo();
+
+ const old=pixels;
+ const oldW=W,oldH=H;
+
+ W=w;
+ H=h;
+ pixels=makeGrid(W,H);
+
+ for(let y=0;y<Math.min(oldH,H);y++){
+  for(let x=0;x<Math.min(oldW,W);x++){
+   pixels[y][x]=old[y][x];
+  }
+ }
+
+ draw();
+};
+
+$("applyView").onclick=()=>{
+ viewW=Number($("viewW").value);
+ viewH=Number($("viewH").value);
+
+ if(viewW<50||viewH<50||viewW>3000||viewH>3000){
+  alert("画面サイズは50〜3000pxで指定してね");
+  return;
+ }
+
+ // 画面の縦横に収まるマスサイズを自動計算
+ cellSize=Math.max(
+  1,
+  Math.floor(Math.min(viewW/W,viewH/H))
+ );
+
+ $("cellSize").value=Math.min(80,cellSize);
+ $("cellValue").textContent=cellSize+"px";
+
+ draw();
+};
+
+$("cellSize").oninput=()=>{
+ cellSize=Number($("cellSize").value);
+ $("cellValue").textContent=cellSize+"px";
+ draw();
+};
+
+$("gridVisible").onchange=draw;
+
+$("color").oninput=()=>setColor($("color").value);
+$("applyHex").onclick=()=>setColor($("hex").value);
+
+const colors=[
+ "#000000","#ffffff","#ff0000","#00ff00",
+ "#0000ff","#ffff00","#ff00ff","#00ffff",
+ "#ff8800","#8833ff","#ff77aa","#888888",
+ "#442200","#00aa66","#2244aa","#ffccaa"
+];
+
+colors.forEach(c=>{
+ const b=document.createElement("button");
+ b.style.width="30px";
+ b.style.height="30px";
+ b.style.background=c;
+ b.title=c;
+ b.onclick=()=>setColor(c);
+ $("swatches").appendChild(b);
+});
+
+$("undo").onclick=()=>{
+ if(!undoStack.length)return;
+ redoStack.push(JSON.stringify(pixels));
+ pixels=JSON.parse(undoStack.pop());
+ draw();
+};
+
+$("redo").onclick=()=>{
+ if(!redoStack.length)return;
+ undoStack.push(JSON.stringify(pixels));
+ pixels=JSON.parse(redoStack.pop());
+ draw();
+};
+
+$("clear").onclick=()=>{
+ if(!confirm("すべて消去する？"))return;
+ saveUndo();
+ pixels=makeGrid(W,H);
+ draw();
+};
+
+$("png").onclick=()=>{
+ const out=document.createElement("canvas");
+ out.width=W;
+ out.height=H;
+ const o=out.getContext("2d");
+
+ o.fillStyle="#ffffff";
+ o.fillRect(0,0,W,H);
+
+ for(let y=0;y<H;y++){
+  for(let x=0;x<W;x++){
+   if(pixels[y][x]){
+    o.fillStyle=pixels[y][x];
+    o.fillRect(x,y,1,1);
+   }
+  }
+ }
+
+ const a=document.createElement("a");
+ a.download="pixel-art.png";
+ a.href=out.toDataURL("image/png");
+ a.click();
+};
+
+$("jsonSave").onclick=()=>{
+ const data={
+  version:1,
+  width:W,
+  height:H,
+  pixels:pixels
+ };
+
+ const blob=new Blob(
+  [JSON.stringify(data)],
+  {type:"application/json"}
+ );
+
+ const url=URL.createObjectURL(blob);
+ const a=document.createElement("a");
+ a.href=url;
+ a.download="pixel-art.json";
+ a.click();
+ URL.revokeObjectURL(url);
+};
+
+$("jsonLoad").onchange=async e=>{
+ const file=e.target.files[0];
+ if(!file)return;
+
+ try{
+  const data=JSON.parse(await file.text());
+
+  if(!Number.isInteger(data.width)||
+  !Number.isInteger(data.height)||
+  data.width<1||data.height<1||
+  data.width>500||data.height>500||
+  !Array.isArray(data.pixels)||
+  data.pixels.length!==data.height||
+  data.pixels.some(row=>
+   !Array.isArray(row)||row.length!==data.width
+  )){
+   throw new Error("データ形式が正しくありません");
+  }
+
+  const valid=c=>c===null||
+   (typeof c==="string"&&/^#[0-9a-f]{6}$/i.test(c));
+
+  if(data.pixels.some(row=>row.some(c=>!valid(c)))){
+   throw new Error("色データが正しくありません");
+  }
+
+  saveUndo();
+  W=data.width;
+  H=data.height;
+  pixels=data.pixels;
+
+  $("gridW").value=W;
+  $("gridH").value=H;
+
+  draw();
+  alert("読み込み成功！");
+ }catch(err){
+  alert("読み込み失敗："+err.message);
+ }
+
+ e.target.value="";
+};
+
+pixels=makeGrid(W,H);
+draw();
+setColor(color);
+</script>
+</body>
+</html>

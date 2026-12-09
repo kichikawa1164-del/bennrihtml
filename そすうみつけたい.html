@@ -1,0 +1,632 @@
+
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NEON PRIME GENERATOR</title>
+
+<style>
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  padding: 20px;
+  background: #030716;
+  color: #d8eaff;
+  font-family: Arial, sans-serif;
+  text-align: center;
+}
+
+h1 {
+  color: #00d9ff;
+  text-shadow: 0 0 8px #00bfff, 0 0 25px #0077ff;
+  letter-spacing: 3px;
+}
+
+.panel {
+  max-width: 900px;
+  margin: 18px auto;
+  padding: 20px;
+  background: #09152c;
+  border: 1px solid #087dff;
+  border-radius: 12px;
+  box-shadow: 0 0 15px #006aff55;
+}
+
+input, button, select {
+  padding: 10px;
+  margin: 5px;
+  background: #07152d;
+  color: #00dfff;
+  border: 1px solid #008cff;
+  border-radius: 6px;
+}
+
+input {
+  width: 140px;
+}
+
+button {
+  cursor: pointer;
+  transition: .2s;
+}
+
+button:hover {
+  background: #073b70;
+  box-shadow: 0 0 15px #00aaff;
+}
+
+button:disabled {
+  opacity: .4;
+  cursor: not-allowed;
+}
+
+#start {
+  background: #005baf;
+  color: white;
+  font-weight: bold;
+  padding: 12px 35px;
+  box-shadow: 0 0 15px #008cff;
+}
+
+#stop {
+  color: #ff718b;
+  border-color: #ff3e67;
+}
+
+#progressBar {
+  height: 18px;
+  background: #101f39;
+  border-radius: 20px;
+  overflow: hidden;
+  border: 1px solid #1763a8;
+}
+
+#progress {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg,#0077ff,#00eaff);
+  box-shadow: 0 0 15px #00cfff;
+  transition: width .15s;
+}
+
+.stats {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 25px;
+}
+
+.stat {
+  min-width: 110px;
+}
+
+.stat strong {
+  display: block;
+  color: #00eaff;
+  font-size: 25px;
+  text-shadow: 0 0 10px #008cff;
+}
+
+#results {
+  display: grid;
+  grid-template-columns: repeat(auto-fill,minmax(75px,1fr));
+  gap: 8px;
+  max-height: 450px;
+  overflow: auto;
+  padding: 10px;
+  background: #030b19;
+  border: 1px solid #174b81;
+  border-radius: 8px;
+}
+
+.prime {
+  padding: 10px 3px;
+  background: #071b35;
+  color: #00dfff;
+  border: 1px solid #007dff;
+  border-radius: 5px;
+  cursor: pointer;
+  text-shadow: 0 0 8px #00aaff;
+  box-shadow: 0 0 5px #007dff55;
+}
+
+.prime:hover {
+  background: #07518a;
+  box-shadow: 0 0 15px #00cfff;
+}
+
+.prime.selected {
+  background: #075b75;
+  border-color: #ffffff;
+  color: white;
+}
+
+#status {
+  color: #00dfff;
+  font-weight: bold;
+}
+
+.small {
+  color: #829dbd;
+  font-size: 13px;
+}
+
+#selectedInfo {
+  color: #00eaff;
+  overflow-wrap: anywhere;
+}
+</style>
+</head>
+
+<body>
+
+<h1>✦ NEON PRIME ✦</h1>
+<p>PRIME NUMBER GENERATOR</p>
+
+<div class="panel">
+
+<h3>🔢 範囲設定</h3>
+
+<p>
+開始値：
+<input id="startNum" type="number" min="0" value="1">
+</p>
+
+<p>
+終了値：
+<input id="endNum" type="number" min="2" value="1000000">
+</p>
+
+<p class="small">
+最大100万まで計算できるよ
+</p>
+
+<button id="start">⚡ 素数を生成</button>
+<button id="stop" disabled>中止</button>
+
+</div>
+
+<div class="panel">
+
+<h3>📊 計算状況</h3>
+
+<div id="progressBar">
+<div id="progress"></div>
+</div>
+
+<p id="status">待機中</p>
+
+<div class="stats">
+
+<div class="stat">
+<strong id="count">0</strong>
+素数の個数
+</div>
+
+<div class="stat">
+<strong id="current">0</strong>
+処理位置
+</div>
+
+<div class="stat">
+<strong id="time">0</strong>
+経過秒
+</div>
+
+</div>
+
+</div>
+
+<div class="panel">
+
+<h3>✨ 素数一覧</h3>
+
+<p class="small">
+素数をクリックすると選択できるよ
+</p>
+
+<div id="results">
+<p class="small">まだ素数はないよ</p>
+</div>
+
+<p id="selectedInfo">選択した素数：なし</p>
+
+</div>
+
+<div class="panel">
+
+<h3>📈 素数データ</h3>
+
+<div class="stats">
+
+<div class="stat">
+<strong id="min">-</strong>
+最小の素数
+</div>
+
+<div class="stat">
+<strong id="max">-</strong>
+最大の素数
+</div>
+
+<div class="stat">
+<strong id="sum">0</strong>
+素数の合計
+</div>
+
+</div>
+
+</div>
+
+<div class="panel">
+
+<h3>💾 保存</h3>
+
+<button id="txt" disabled>TXT保存</button>
+<button id="csv" disabled>CSV保存</button>
+<button id="copy" disabled>コピー</button>
+
+</div>
+
+<script>
+
+// ===================================
+// DOM
+// ===================================
+
+const $ = id => document.getElementById(id);
+
+let primes = [];
+let selectedPrime = null;
+let worker = null;
+let startedAt = 0;
+let timer = null;
+
+// ===================================
+// Worker
+// ===================================
+
+const workerCode = `
+
+function sieve(start,end) {
+
+  const size=end+1;
+
+  const composite=new Uint8Array(size);
+
+  const limit=Math.floor(Math.sqrt(end));
+
+  for(let p=2;p<=limit;p++) {
+
+    if(composite[p]) continue;
+
+    for(let j=p*p;j<=end;j+=p) {
+      composite[j]=1;
+    }
+
+    if(p%100===0) {
+      postMessage({
+        type:"progress",
+        value:p,
+        max:limit
+      });
+    }
+  }
+
+  const result=[];
+
+  for(let i=Math.max(2,start);i<=end;i++) {
+
+    if(!composite[i]) {
+      result.push(i);
+    }
+
+    if(i%10000===0) {
+      postMessage({
+        type:"scan",
+        current:i,
+        end
+      });
+    }
+  }
+
+  return result;
+}
+
+onmessage=e=>{
+
+  try {
+
+    const {start,end}=e.data;
+
+    const result=sieve(start,end);
+
+    postMessage({
+      type:"complete",
+      primes:result
+    });
+
+  } catch(error) {
+
+    postMessage({
+      type:"error",
+      message:error.message
+    });
+  }
+};
+
+`;
+
+// ===================================
+// 計算開始
+// ===================================
+
+$("start").onclick=()=>{
+
+  if(worker) return;
+
+  const start=Number($("startNum").value);
+  const end=Number($("endNum").value);
+
+  if(!Number.isSafeInteger(start) ||
+     !Number.isSafeInteger(end) ||
+     start<0 || end<2 || end>1000000 ||
+     start>end) {
+
+    alert("0以上100万以下の範囲を正しく入力してね！");
+    return;
+  }
+
+  primes=[];
+  selectedPrime=null;
+
+  $("results").innerHTML="";
+  $("selectedInfo").textContent="選択した素数：なし";
+
+  $("count").textContent="0";
+  $("current").textContent="0";
+  $("sum").textContent="0";
+  $("min").textContent="-";
+  $("max").textContent="-";
+
+  $("progress").style.width="0%";
+
+  $("status").textContent="計算開始！";
+
+  $("start").disabled=true;
+  $("stop").disabled=false;
+
+  startedAt=performance.now();
+
+  timer=setInterval(()=>{
+    $("time").textContent=
+      ((performance.now()-startedAt)/1000).toFixed(2);
+  },100);
+
+  const blob=new Blob(
+    [workerCode],
+    {type:"text/javascript"}
+  );
+
+  const url=URL.createObjectURL(blob);
+
+  worker=new Worker(url);
+
+  URL.revokeObjectURL(url);
+
+  worker.onmessage=e=>{
+
+    const data=e.data;
+
+    if(data.type==="progress") {
+
+      $("status").textContent=
+        "篩の計算中...";
+
+      return;
+    }
+
+    if(data.type==="scan") {
+
+      $("current").textContent=
+        data.current.toLocaleString();
+
+      const percent=
+        data.current/data.end*100;
+
+      $("progress").style.width=percent+"%";
+
+      $("status").textContent=
+        "素数を抽出中...";
+
+      return;
+    }
+
+    if(data.type==="complete") {
+
+      primes=data.primes;
+
+      displayResults();
+
+      $("progress").style.width="100%";
+
+      $("status").textContent="計算完了！！";
+
+      finish();
+
+      return;
+    }
+
+    if(data.type==="error") {
+
+      $("status").textContent="エラー："+data.message;
+
+      finish();
+    }
+  };
+
+  worker.onerror=e=>{
+
+    $("status").textContent="Workerエラー："+e.message;
+
+    finish();
+  };
+
+  worker.postMessage({start,end});
+};
+
+// ===================================
+// 結果表示
+// ===================================
+
+function displayResults() {
+
+  const area=$("results");
+
+  area.innerHTML="";
+
+  const fragment=document.createDocumentFragment();
+
+  let sum=0;
+
+  primes.forEach((p,i)=>{
+
+    sum+=p;
+
+    const div=document.createElement("button");
+
+    div.className="prime";
+    div.textContent=p.toLocaleString();
+
+    div.onclick=()=>{
+
+      selectedPrime=p;
+
+      document.querySelectorAll(".prime").forEach(
+        b=>b.classList.remove("selected")
+      );
+
+      div.classList.add("selected");
+
+      $("selectedInfo").textContent=
+        "選択した素数："+p.toLocaleString();
+    };
+
+    fragment.appendChild(div);
+  });
+
+  area.appendChild(fragment);
+
+  $("count").textContent=primes.length.toLocaleString();
+
+  $("min").textContent=primes.length
+    ? primes[0].toLocaleString():"なし";
+
+  $("max").textContent=primes.length
+    ? primes[primes.length-1].toLocaleString():"なし";
+
+  $("sum").textContent=sum.toLocaleString();
+
+  $("txt").disabled=false;
+  $("csv").disabled=false;
+  $("copy").disabled=false;
+}
+
+// ===================================
+// 終了処理
+// ===================================
+
+function finish() {
+
+  if(timer) {
+    clearInterval(timer);
+    timer=null;
+  }
+
+  if(worker) {
+    worker.terminate();
+    worker=null;
+  }
+
+  $("start").disabled=false;
+  $("stop").disabled=true;
+}
+
+// ===================================
+// 中止
+// ===================================
+
+$("stop").onclick=()=>{
+
+  if(!worker)return;
+
+  finish();
+
+  $("status").textContent="中止しました";
+};
+
+// ===================================
+// ダウンロード
+// ===================================
+
+function download(text,name,type) {
+
+  const blob=new Blob(
+    [text],
+    {type:type}
+  );
+
+  const url=URL.createObjectURL(blob);
+
+  const a=document.createElement("a");
+
+  a.href=url;
+  a.download=name;
+  a.click();
+
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+
+$("txt").onclick=()=>{
+
+  download(
+    primes.join("\n"),
+    "primes.txt",
+    "text/plain"
+  );
+};
+
+$("csv").onclick=()=>{
+
+  download(
+    "prime\n"+primes.join("\n"),
+    "primes.csv",
+    "text/csv"
+  );
+};
+
+$("copy").onclick=async()=>{
+
+  try {
+
+    await navigator.clipboard.writeText(
+      primes.join(", ")
+    );
+
+    $("status").textContent="コピー完了！";
+
+  } catch(e) {
+
+    $("status").textContent=
+      "コピーできませんでした";
+  }
+};
+
+</script>
+
+</body>
+</html>

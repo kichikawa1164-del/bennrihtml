@@ -1,0 +1,306 @@
+
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NEON ZIP MAKER</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<style>
+*{box-sizing:border-box}
+body{
+  margin:0;
+  min-height:100vh;
+  background:#050816;
+  color:#eafaff;
+  font-family:Arial,sans-serif;
+  display:flex;
+  justify-content:center;
+  padding:30px 15px;
+}
+.container{
+  width:100%;
+  max-width:750px;
+}
+h1{
+  text-align:center;
+  color:#00eaff;
+  text-shadow:0 0 15px #00d9ff;
+  font-size:34px;
+}
+.subtitle{text-align:center;color:#8ba9c7}
+.panel{
+  background:#0c1730;
+  border:1px solid #00bfff;
+  border-radius:15px;
+  padding:22px;
+  margin-top:20px;
+  box-shadow:0 0 20px #0077ff33;
+}
+.drop{
+  border:2px dashed #00d9ff;
+  border-radius:12px;
+  padding:35px 15px;
+  text-align:center;
+  cursor:pointer;
+  background:#07152a;
+  transition:.2s;
+}
+.drop:hover,.drop.drag{
+  background:#102b4c;
+  box-shadow:0 0 18px #00d9ff66;
+}
+.drop strong{color:#00eaff;font-size:19px}
+input[type=text]{
+  width:100%;
+  padding:13px;
+  border-radius:8px;
+  border:1px solid #00bfff;
+  background:#061225;
+  color:white;
+  font-size:16px;
+  margin-top:8px;
+}
+button{
+  border:0;
+  border-radius:9px;
+  padding:13px 20px;
+  background:linear-gradient(90deg,#0077ff,#00d9ff);
+  color:#00101d;
+  font-weight:bold;
+  font-size:15px;
+  cursor:pointer;
+}
+button:hover{filter:brightness(1.2)}
+button:disabled{opacity:.4;cursor:not-allowed}
+.buttons{display:flex;gap:10px;flex-wrap:wrap;margin-top:15px}
+.file{
+  display:flex;
+  justify-content:space-between;
+  gap:10px;
+  padding:10px;
+  border-bottom:1px solid #24405b;
+  overflow-wrap:anywhere;
+}
+.file span:last-child{color:#80b9d9;white-space:nowrap}
+#fileList{margin-top:10px;max-height:260px;overflow:auto}
+#status{color:#00eaff;margin-top:15px;min-height:24px}
+#progress{
+  width:100%;
+  height:12px;
+  background:#172a40;
+  border-radius:20px;
+  overflow:hidden;
+  margin-top:10px;
+}
+#bar{
+  width:0%;
+  height:100%;
+  background:linear-gradient(90deg,#00eaff,#00ff9d);
+  transition:width .15s;
+}
+.small{color:#8ba9c7;font-size:13px}
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>NEON ZIP MAKER</h1>
+  <p class="subtitle">ファイルをまとめてZIPに圧縮！</p>
+
+  <div class="panel">
+    <div class="drop" id="drop">
+      <strong>＋ ファイルを追加</strong>
+      <p>クリック、またはファイルをここにドラッグ＆ドロップ</p>
+      <p class="small">複数ファイル対応</p>
+    </div>
+    <input type="file" id="files" multiple hidden>
+
+    <div class="buttons">
+      <button id="folderBtn">フォルダを追加</button>
+      <button id="clearBtn">すべて削除</button>
+    </div>
+    <input type="file" id="folder" webkitdirectory multiple hidden>
+
+    <h3>📁 ファイル一覧</h3>
+    <div id="fileList">まだファイルがありません。</div>
+    <p id="total">合計サイズ：0 B</p>
+  </div>
+
+  <div class="panel">
+    <h3>⚙️ ZIP設定</h3>
+    <label>ZIPファイル名</label>
+    <input type="text" id="zipName" value="my_archive">
+    <p class="small">拡張子 .zip は自動で追加されるよ。</p>
+
+    <label>圧縮レベル</label>
+    <select id="level" style="width:100%;padding:12px;margin-top:8px;background:#061225;color:white;border:1px solid #00bfff;border-radius:8px">
+      <option value="1">1 - 高速</option>
+      <option value="3">3 - やや高速</option>
+      <option value="6" selected>6 - 標準</option>
+      <option value="9">9 - 高圧縮</option>
+    </select>
+
+    <div class="buttons">
+      <button id="makeBtn">📦 ZIPを作成！</button>
+    </div>
+
+    <div id="progress"><div id="bar"></div></div>
+    <div id="status">ファイルを追加してね！</div>
+  </div>
+</div>
+
+<script>
+const fileInput=document.getElementById("files");
+const folderInput=document.getElementById("folder");
+const drop=document.getElementById("drop");
+const fileList=document.getElementById("fileList");
+const total=document.getElementById("total");
+const status=document.getElementById("status");
+const bar=document.getElementById("bar");
+const makeBtn=document.getElementById("makeBtn");
+
+let selectedFiles=[];
+
+function formatSize(bytes){
+  if(bytes<1024)return bytes+" B";
+  if(bytes<1024**2)return (bytes/1024).toFixed(2)+" KB";
+  if(bytes<1024**3)return (bytes/1024**2).toFixed(2)+" MB";
+  return (bytes/1024**3).toFixed(2)+" GB";
+}
+
+function addFiles(files){
+  for(const file of files){
+    const path=file.webkitRelativePath||file.name;
+    selectedFiles.push({file,path});
+  }
+  render();
+}
+
+function render(){
+  fileList.innerHTML="";
+  if(selectedFiles.length===0){
+    fileList.textContent="まだファイルがありません。";
+  }else{
+    selectedFiles.forEach((item,index)=>{
+      const row=document.createElement("div");
+      row.className="file";
+
+      const name=document.createElement("span");
+      name.textContent="📄 "+item.path;
+
+      const size=document.createElement("span");
+      size.textContent=formatSize(item.file.size);
+
+      row.append(name,size);
+      fileList.appendChild(row);
+    });
+  }
+
+  const bytes=selectedFiles.reduce((sum,item)=>sum+item.file.size,0);
+  total.textContent=
+    "ファイル数："+selectedFiles.length+
+    " / 合計サイズ："+formatSize(bytes);
+}
+
+drop.onclick=()=>fileInput.click();
+
+fileInput.onchange=e=>{
+  addFiles(e.target.files);
+  fileInput.value="";
+};
+
+document.getElementById("folderBtn").onclick=()=>{
+  folderInput.click();
+};
+
+folderInput.onchange=e=>{
+  addFiles(e.target.files);
+  folderInput.value="";
+};
+
+document.getElementById("clearBtn").onclick=()=>{
+  selectedFiles=[];
+  render();
+  bar.style.width="0%";
+  status.textContent="ファイルを削除したよ。";
+};
+
+drop.ondragover=e=>{
+  e.preventDefault();
+  drop.classList.add("drag");
+};
+
+drop.ondragleave=()=>{
+  drop.classList.remove("drag");
+};
+
+drop.ondrop=e=>{
+  e.preventDefault();
+  drop.classList.remove("drag");
+  addFiles(e.dataTransfer.files);
+};
+
+makeBtn.onclick=async()=>{
+  if(!window.JSZip){
+    status.textContent="JSZipを読み込めません。インターネット接続を確認してね。";
+    return;
+  }
+
+  if(selectedFiles.length===0){
+    status.textContent="先にファイルを追加してね！";
+    return;
+  }
+
+  makeBtn.disabled=true;
+  bar.style.width="0%";
+  status.textContent="ZIPを作成中...";
+
+  try{
+    const zip=new JSZip();
+
+    selectedFiles.forEach(item=>{
+      zip.file(item.path,item.file);
+    });
+
+    const blob=await zip.generateAsync({
+      type:"blob",
+      compression:"DEFLATE",
+      compressionOptions:{
+        level:Number(document.getElementById("level").value)
+      }
+    },metadata=>{
+      bar.style.width=metadata.percent.toFixed(1)+"%";
+      status.textContent=
+        "圧縮中... "+metadata.percent.toFixed(1)+"%";
+    });
+
+    const url=URL.createObjectURL(blob);
+    const a=document.createElement("a");
+    let name=document.getElementById("zipName").value.trim();
+    if(!name)name="my_archive";
+    name=name.replace(/[\\/:*?"<>|]/g,"_");
+    if(!name.toLowerCase().endsWith(".zip"))name+=".zip";
+
+    a.href=url;
+    a.download=name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+
+    setTimeout(()=>URL.revokeObjectURL(url),30000);
+
+    status.textContent=
+      "✅ 完成！ ZIPサイズ："+formatSize(blob.size);
+    bar.style.width="100%";
+  }catch(error){
+    console.error(error);
+    status.textContent="エラー："+error.message;
+  }finally{
+    makeBtn.disabled=false;
+  }
+};
+
+render();
+</script>
+</body>
+</html>

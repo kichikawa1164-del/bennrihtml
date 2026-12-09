@@ -1,0 +1,334 @@
+
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NEON RED COLOR PICKER</title>
+<style>
+*{box-sizing:border-box}
+body{
+  margin:0;padding:20px;
+  background:#100303;color:#ffeaea;
+  font-family:Arial,sans-serif;
+}
+h1{
+  text-align:center;color:#ff3333;
+  text-shadow:0 0 8px red,0 0 25px #ff0000;
+  letter-spacing:3px;
+}
+.panel{
+  max-width:850px;margin:22px auto;padding:22px;
+  background:rgba(80,0,0,.16);
+  border:1px solid rgba(255,40,40,.65);
+  border-radius:18px;
+  box-shadow:0 0 12px #ff000055,
+             inset 0 0 20px #ff000022;
+  backdrop-filter:blur(12px);
+}
+h2{
+  color:#ff5555;
+  text-shadow:0 0 10px red;
+}
+label{display:block;margin:15px 0 7px;color:#ffaaaa}
+input,button{
+  font-size:16px;
+}
+input[type=color]{
+  width:100%;height:65px;
+  background:transparent;border:2px solid #ff3333;
+  border-radius:10px;cursor:pointer;
+}
+input[type=range]{width:100%;accent-color:#ff3030}
+input[type=text]{
+  width:100%;padding:12px;
+  background:#180707;color:#ffaaaa;
+  border:1px solid #ff4444;border-radius:8px;
+  outline:none;
+}
+button{
+  padding:11px 17px;margin:5px;
+  color:#ffaaaa;background:rgba(100,0,0,.25);
+  border:1px solid #ff4444;border-radius:9px;
+  cursor:pointer;
+  box-shadow:0 0 8px #ff000044;
+}
+button:hover{
+  background:rgba(255,0,0,.2);
+  box-shadow:0 0 18px #ff2222;
+}
+.preview{
+  height:170px;border-radius:15px;
+  border:2px solid #ff5555;
+  box-shadow:0 0 15px #ff000077;
+  background-color:#222;
+  background-image:
+    linear-gradient(45deg,#444 25%,transparent 25%),
+    linear-gradient(-45deg,#444 25%,transparent 25%),
+    linear-gradient(45deg,transparent 75%,#444 75%),
+    linear-gradient(-45deg,transparent 75%,#444 75%);
+  background-size:20px 20px;
+  background-position:0 0,0 10px,10px -10px,-10px 0;
+  overflow:hidden;
+}
+#colorPreview{width:100%;height:100%}
+.values{
+  display:grid;
+  grid-template-columns:75px 1fr auto;
+  align-items:center;gap:8px;margin:12px 0;
+}
+.values span{color:#ff7777}
+.values input{min-width:0}
+.presets{
+  display:grid;
+  grid-template-columns:repeat(8,1fr);
+  gap:9px;
+}
+.preset{
+  height:45px;width:100%;margin:0;
+  border:2px solid #ff7777;
+  border-radius:9px;
+}
+#status{color:#ff9999;font-size:13px}
+@media(max-width:550px){
+  .presets{grid-template-columns:repeat(4,1fr)}
+  .values{grid-template-columns:55px 1fr}
+  .values button{grid-column:2}
+}
+</style>
+</head>
+<body>
+
+<h1>🔴 COLOR PICKER</h1>
+<p style="text-align:center;color:#ff8888">
+好きな色を選んでみよう！
+</p>
+
+<div class="panel">
+  <h2>🎨 COLOR SELECT</h2>
+
+  <label>色を選択</label>
+  <input type="color" id="picker" value="#ff0000">
+
+  <label>色相（HUE）</label>
+  <input type="range" id="hue" min="0" max="360" value="0">
+
+  <label>透明度（ALPHA）: <span id="alphaText">100%</span></label>
+  <input type="range" id="alpha" min="0" max="100" value="100">
+
+  <label>明るさ（LIGHTNESS）</label>
+  <input type="range" id="light" min="0" max="100" value="50">
+</div>
+
+<div class="panel">
+  <h2>✨ COLOR PREVIEW</h2>
+  <div class="preview">
+    <div id="colorPreview"></div>
+  </div>
+
+  <h2>COLOR VALUES</h2>
+
+  <div class="values">
+    <span>HEX</span>
+    <input id="hex" type="text" value="#FF0000">
+    <button onclick="copyValue('hex')">コピー</button>
+  </div>
+
+  <div class="values">
+    <span>RGBA</span>
+    <input id="rgb" type="text" readonly>
+    <button onclick="copyValue('rgb')">コピー</button>
+  </div>
+
+  <div class="values">
+    <span>HSLA</span>
+    <input id="hsl" type="text" readonly>
+    <button onclick="copyValue('hsl')">コピー</button>
+  </div>
+
+  <p id="status"></p>
+</div>
+
+<div class="panel">
+  <h2>🌈 PRESET COLORS</h2>
+  <div class="presets" id="presets"></div>
+  <button onclick="resetColor()">リセット</button>
+</div>
+
+<script>
+const picker=document.getElementById("picker");
+const hue=document.getElementById("hue");
+const alpha=document.getElementById("alpha");
+const light=document.getElementById("light");
+
+let current={r:255,g:0,b:0,a:1};
+
+function hexToRgb(hex){
+  hex=hex.replace("#","");
+  return {
+    r:parseInt(hex.slice(0,2),16),
+    g:parseInt(hex.slice(2,4),16),
+    b:parseInt(hex.slice(4,6),16)
+  };
+}
+
+function rgbToHsl(r,g,b){
+  r/=255;g/=255;b/=255;
+  const max=Math.max(r,g,b),min=Math.min(r,g,b);
+  let h=0,s=0,l=(max+min)/2;
+
+  if(max!==min){
+    const d=max-min;
+    s=l>.5?d/(2-max-min):d/(max+min);
+    switch(max){
+      case r:h=(g-b)/d+(g<b?6:0);break;
+      case g:h=(b-r)/d+2;break;
+      case b:h=(r-g)/d+4;break;
+    }
+    h*=60;
+  }
+  return {
+    h:Math.round(h),
+    s:Math.round(s*100),
+    l:Math.round(l*100)
+  };
+}
+
+function hslToRgb(h,s,l){
+  s/=100;l/=100;
+  const c=(1-Math.abs(2*l-1))*s;
+  const x=c*(1-Math.abs((h/60)%2-1));
+  const m=l-c/2;
+  let r=0,g=0,b=0;
+
+  if(h<60){r=c;g=x}
+  else if(h<120){r=x;g=c}
+  else if(h<180){g=c;b=x}
+  else if(h<240){g=x;b=c}
+  else if(h<300){r=x;b=c}
+  else{r=c;b=x}
+
+  return {
+    r:Math.round((r+m)*255),
+    g:Math.round((g+m)*255),
+    b:Math.round((b+m)*255)
+  };
+}
+
+function toHex(n){
+  return n.toString(16).padStart(2,"0");
+}
+
+function update(){
+  const {r,g,b,a}=current;
+  const hsl=rgbToHsl(r,g,b);
+  const hex="#"+toHex(r)+toHex(g)+toHex(b)+
+    toHex(Math.round(a*255));
+
+  document.getElementById("colorPreview").style.background=
+    `rgba(${r},${g},${b},${a})`;
+
+  document.getElementById("hex").value=hex.toUpperCase();
+  document.getElementById("rgb").value=
+    `rgba(${r}, ${g}, ${b}, ${a})`;
+  document.getElementById("hsl").value=
+    `hsla(${hsl.h}, ${hsl.s}%, ${hsl.l}%, ${a})`;
+
+  document.getElementById("alphaText").textContent=
+    Math.round(a*100)+"%";
+
+  hue.value=hsl.h;
+  light.value=hsl.l;
+  alpha.value=Math.round(a*100);
+
+  picker.value="#"+toHex(r)+toHex(g)+toHex(b);
+}
+
+function fromPicker(){
+  const c=hexToRgb(picker.value);
+  current={...c,a:current.a};
+  update();
+}
+
+function fromHsl(){
+  const c=hslToRgb(
+    Number(hue.value),
+    100,
+    Number(light.value)
+  );
+  current={...c,a:Number(alpha.value)/100};
+  update();
+}
+
+function changeAlpha(){
+  current.a=Number(alpha.value)/100;
+  update();
+}
+
+picker.addEventListener("input",fromPicker);
+hue.addEventListener("input",fromHsl);
+light.addEventListener("input",fromHsl);
+alpha.addEventListener("input",changeAlpha);
+
+document.getElementById("hex").addEventListener("change",e=>{
+  let value=e.target.value.trim().replace("#","");
+  if(!/^[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/.test(value)){
+    alert("HEXは6桁または8桁で入力してね！");
+    update();
+    return;
+  }
+
+  const c=hexToRgb("#"+value.slice(0,6));
+  current={
+    ...c,
+    a:value.length===8?parseInt(value.slice(6,8),16)/255:1
+  };
+  update();
+});
+
+async function copyValue(id){
+  const text=document.getElementById(id).value;
+  try{
+    await navigator.clipboard.writeText(text);
+    document.getElementById("status").textContent=
+      "コピーしました！ "+text;
+  }catch(e){
+    const input=document.getElementById(id);
+    input.select();
+    document.execCommand("copy");
+    document.getElementById("status").textContent=
+      "コピーしました！";
+  }
+}
+
+const presetColors=[
+  "#ff0000","#ff3333","#cc0000","#ff6666",
+  "#ff9999","#990000","#ff00aa","#ff5500",
+  "#00ff00","#0000ff","#ffff00","#00ffff",
+  "#ffffff","#000000","#aa00ff","#ff0088"
+];
+
+const box=document.getElementById("presets");
+presetColors.forEach(color=>{
+  const b=document.createElement("button");
+  b.className="preset";
+  b.style.background=color;
+  b.title=color;
+  b.onclick=()=>{
+    const c=hexToRgb(color);
+    current={...c,a:1};
+    update();
+  };
+  box.appendChild(b);
+});
+
+function resetColor(){
+  current={r:255,g:0,b:0,a:1};
+  update();
+}
+
+update();
+</script>
+
+</body>
+</html>

@@ -1,0 +1,187 @@
+
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NEON PRIME FACTOR</title>
+<style>
+*{box-sizing:border-box}
+body{
+  margin:0;padding:25px;
+  background:#080b18;color:#e8faff;
+  font-family:Arial,sans-serif;text-align:center;
+}
+h1{
+  color:#00f7ff;
+  text-shadow:0 0 8px #00eaff,0 0 25px #008cff;
+}
+.panel{
+  max-width:750px;margin:25px auto;padding:25px;
+  background:#101a30;border:1px solid #00d9ff;
+  border-radius:16px;
+  box-shadow:0 0 15px #0077ff66,inset 0 0 15px #00c8ff22;
+}
+input{
+  width:100%;padding:15px;margin:15px 0;
+  background:#050b18;color:#00ffff;
+  border:2px solid #00cfff;border-radius:10px;
+  font-size:20px;text-align:center;
+  box-shadow:0 0 10px #00bfff55;
+}
+button{
+  padding:12px 22px;margin:7px;
+  background:#071c35;color:#00ffff;
+  border:1px solid #00eaff;border-radius:9px;
+  font-size:16px;cursor:pointer;
+  box-shadow:0 0 10px #00aaff55;
+}
+button:hover{background:#063b55;box-shadow:0 0 20px #00dfff}
+.result{
+  color:#7dffce;font-size:25px;
+  overflow-wrap:anywhere;margin:20px 0;
+  text-shadow:0 0 10px #00ff9d;
+}
+.small{color:#8caec5;font-size:14px}
+#factors{
+  display:flex;flex-wrap:wrap;justify-content:center;gap:9px;
+  margin-top:15px;
+}
+.factor{
+  padding:10px 15px;border:1px solid #00ffae;
+  border-radius:8px;color:#7dffce;
+  background:#06251f;box-shadow:0 0 9px #00ffae55;
+}
+#error{color:#ff6688}
+</style>
+</head>
+<body>
+
+<h1>⚡ NEON PRIME FACTOR ⚡</h1>
+<p class="small">整数を入力して、素因数分解しよう！</p>
+
+<div class="panel">
+  <h2>NUMBER INPUT</h2>
+  <input id="number" type="text" inputmode="numeric"
+         placeholder="例：1234567890">
+  <button onclick="factorize()">素因数分解する！</button>
+  <button onclick="clearAll()">クリア</button>
+
+  <p id="error"></p>
+
+  <h2>RESULT</h2>
+  <div class="result" id="result">ここに結果が出るよ</div>
+
+  <div id="factors"></div>
+
+  <p id="info" class="small"></p>
+  <button onclick="copyResult()">結果をコピー</button>
+</div>
+
+<script>
+function factorize(){
+  const raw=document.getElementById("number").value.trim();
+  const error=document.getElementById("error");
+  const result=document.getElementById("result");
+  const factorsBox=document.getElementById("factors");
+  const info=document.getElementById("info");
+
+  error.textContent="";
+  factorsBox.innerHTML="";
+  info.textContent="";
+
+  if(!/^\d+$/.test(raw)){
+    error.textContent="正の整数を入力してね！";
+    return;
+  }
+
+  let n;
+  try{n=BigInt(raw)}catch(e){
+    error.textContent="数字を読み取れませんでした。";
+    return;
+  }
+
+  if(n<2n){
+    error.textContent="2以上の整数を入力してね！";
+    return;
+  }
+
+  const original=n;
+  const found=[];
+  let count=0;
+
+  function addFactor(p){
+    let exponent=0;
+    while(n%p===0n){
+      n/=p;
+      exponent++;
+    }
+    if(exponent>0)found.push({p,exponent});
+  }
+
+  // 2を先に調べる
+  addFactor(2n);
+
+  // 奇数だけを調べる
+  for(let p=3n;p*p<=n;p+=2n){
+    if(n%p===0n)addFactor(p);
+    count++;
+
+    if(count>5000000){
+      error.textContent="計算回数の上限に達しました。";
+      result.textContent="計算中止";
+      return;
+    }
+  }
+
+  if(n>1n)found.push({p:n,exponent:1});
+
+  const expression=found.map(x=>
+    x.exponent===1 ? x.p.toString()
+    : x.p.toString()+"^"+x.exponent
+  ).join(" × ");
+
+  result.textContent=expression;
+
+  for(const x of found){
+    const item=document.createElement("div");
+    item.className="factor";
+    item.textContent=x.p.toString()+
+      (x.exponent>1?" の "+x.exponent+" 乗":"");
+    factorsBox.appendChild(item);
+  }
+
+  if(found.length===1 && found[0].exponent===1){
+    info.textContent="この数は素数です！";
+  }else{
+    info.textContent=
+      "素因数の種類："+found.length+
+      "種類 / 素因数の個数（重複込み）："+
+      found.reduce((s,x)=>s+x.exponent,0);
+  }
+
+  window.lastResult=original+" = "+expression;
+}
+
+function copyResult(){
+  if(!window.lastResult){
+    document.getElementById("error").textContent=
+      "先に素因数分解してね！";
+    return;
+  }
+  navigator.clipboard.writeText(window.lastResult)
+    .then(()=>alert("コピーしたよ！"))
+    .catch(()=>alert("コピーできませんでした。"));
+}
+
+function clearAll(){
+  document.getElementById("number").value="";
+  document.getElementById("result").textContent="ここに結果が出るよ";
+  document.getElementById("factors").innerHTML="";
+  document.getElementById("error").textContent="";
+  document.getElementById("info").textContent="";
+  window.lastResult="";
+}
+</script>
+</body>
+</html>

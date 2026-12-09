@@ -1,0 +1,599 @@
+
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>∞ BIGINT CALCULATOR</title>
+<style>
+* { box-sizing:border-box; }
+body {
+  margin:0;
+  padding:20px;
+  background:#10131e;
+  color:#edf2ff;
+  font-family:Arial,sans-serif;
+}
+main {
+  max-width:850px;
+  margin:auto;
+}
+h1 {
+  text-align:center;
+  color:#65f5b1;
+  font-size:30px;
+}
+.subtitle {
+  text-align:center;
+  color:#a5b3ce;
+}
+.panel {
+  background:#1b2233;
+  border:1px solid #35415c;
+  border-radius:15px;
+  padding:18px;
+  margin:15px 0;
+}
+label {
+  display:block;
+  margin:12px 0 6px;
+  color:#9db8ff;
+}
+input,select {
+  width:100%;
+  padding:12px;
+  background:#101827;
+  border:1px solid #526487;
+  border-radius:8px;
+  color:white;
+  font-size:16px;
+}
+.grid {
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(135px,1fr));
+  gap:9px;
+}
+button {
+  background:#304568;
+  color:white;
+  border:0;
+  border-radius:9px;
+  padding:13px 8px;
+  cursor:pointer;
+  font-size:15px;
+}
+button:hover { background:#4769a0; }
+.primary {
+  width:100%;
+  background:#087e60;
+  font-size:19px;
+  margin-top:18px;
+}
+.primary:hover { background:#0ba77c; }
+.result {
+  background:#0c1720;
+  border:1px solid #48dca7;
+  padding:15px;
+  border-radius:10px;
+  overflow-wrap:anywhere;
+  white-space:pre-wrap;
+  min-height:90px;
+  font-family:monospace;
+  font-size:15px;
+}
+.small {
+  color:#9baac5;
+  font-size:12px;
+}
+#status { color:#65f5b1; }
+.history {
+  border-bottom:1px solid #35415c;
+  padding:10px 0;
+  overflow-wrap:anywhere;
+}
+</style>
+</head>
+
+<body>
+<main>
+
+<h1>∞ BIGINT CALCULATOR</h1>
+<p class="subtitle">
+巨大整数・高精度小数・超巨大演算
+</p>
+
+<div class="panel">
+
+<h2>⚙ 計算設定</h2>
+
+<label>演算の種類</label>
+<select id="op">
+<option value="mul">掛け算 a × b</option>
+<option value="div">割り算 a ÷ b</option>
+<option value="pow">累乗 a ^ b</option>
+<option value="fact">階乗 a !</option>
+<option value="sqrt">平方根 √a</option>
+<option value="log">常用対数 log10(a)</option>
+<option value="ln">自然対数 ln(a)</option>
+<option value="pyth">三平方 √(a²+b²)</option>
+<option value="tet">テトレーション a ↑↑ b</option>
+</select>
+
+<label>数値 a（整数）</label>
+<input id="a" value="12345678901234567890">
+
+<label>数値 b（整数）</label>
+<input id="b" value="2">
+
+<label>小数精度（桁数）</label>
+<input id="precision" type="number" min="10" max="100" value="30">
+
+<button class="primary" onclick="calculate()">
+計算実行！
+</button>
+
+<p id="status">待機中</p>
+
+</div>
+
+<div class="panel">
+<h2>📊 計算結果</h2>
+<div class="result" id="result">ここに結果が表示されます。</div>
+<br>
+<button onclick="copyResult()">結果をコピー</button>
+<button onclick="clearAll()">クリア</button>
+</div>
+
+<div class="panel">
+<h2>📚 計算履歴</h2>
+<div id="history">まだ履歴がありません。</div>
+</div>
+
+<p class="small">
+整数演算：BigInt<br>
+小数演算：固定小数点 BigInt<br>
+最大精度：小数100桁<br>
+巨大演算には計算量の制限があります。
+</p>
+
+</main>
+
+<script>
+
+// ===================================
+// 基本設定
+// ===================================
+
+const MAX_DIGITS = 100000;
+
+let history = [];
+
+function getPrecision() {
+  const p = Number(document.getElementById("precision").value);
+  if (!Number.isInteger(p) || p < 10 || p > 100)
+    throw Error("精度は10～100にしてください。");
+  return p;
+}
+
+function readInt(id) {
+  const s = document.getElementById(id).value.trim();
+
+  if (!/^[+-]?\d+$/.test(s))
+    throw Error("整数を入力してください。");
+
+  if (s.length > MAX_DIGITS)
+    throw Error("入力が大きすぎます。");
+
+  return BigInt(s);
+}
+
+function checkSize(n) {
+  if (n.toString().replace("-", "").length > MAX_DIGITS)
+    throw Error("結果が最大桁数を超えました。");
+  return n;
+}
+
+// ===================================
+// BigInt 整数平方根
+// ===================================
+
+function isqrt(n) {
+  if (n < 0n) throw Error("負数の平方根は未対応です。");
+  if (n < 2n) return n;
+
+  let x = 1n << BigInt(Math.ceil(n.toString(2).length / 2));
+
+  while (true) {
+    let y = (x + n / x) >> 1n;
+    if (y >= x) return x;
+    x = y;
+  }
+}
+
+// ===================================
+// 固定小数点演算
+// ===================================
+
+function fixedSystem(p) {
+  const S = 10n ** BigInt(p);
+
+  function mul(x,y) {
+    return x*y/S;
+  }
+
+  function div(x,y) {
+    if (y === 0n) throw Error("0で割れません。");
+    return x*S/y;
+  }
+
+  function format(x) {
+    let sign = x < 0n ? "-" : "";
+    if (x < 0n) x = -x;
+
+    let whole = x/S;
+    let fraction = (x%S).toString().padStart(p,"0");
+
+    fraction = fraction.replace(/0+$/,"");
+
+    return sign + whole.toString() +
+      (fraction ? "." + fraction : "");
+  }
+
+  return {S,mul,div,format};
+}
+
+// ===================================
+// 高精度平方根
+// ===================================
+
+function sqrtFixed(n,p) {
+  if (n < 0n) throw Error("平方根の中身は0以上にしてください。");
+
+  const S = 10n ** BigInt(p);
+  return isqrt(n*S*S);
+}
+
+// ===================================
+// 自然対数の計算
+// ===================================
+
+// xは固定小数点。
+// ln(x) = 2(z + z^3/3 + z^5/5 + ...)
+// z = (x-1)/(x+1)
+
+function lnFixed(x,S) {
+  if (x <= 0n) throw Error("対数の入力は正数にしてください。");
+
+  let v = x;
+
+  // 平方根を6回取って収束を速める
+  for (let i=0; i<6; i++) {
+    v = isqrt(v*S);
+  }
+
+  let z = (v-S)*S/(v+S);
+  let z2 = z*z/S;
+  let power = z;
+  let sum = 0n;
+
+  for (let i=0; i<10000; i++) {
+    let term = power / BigInt(2*i+1);
+
+    if (term === 0n) break;
+
+    sum += term;
+    power = power*z2/S;
+  }
+
+  return sum*128n;
+}
+
+function lnInteger(n,p) {
+  if (n <= 0n) throw Error("lnの入力は正数にしてください。");
+
+  const S = 10n**BigInt(p);
+  const digits = n.toString().length;
+
+  // n = m * 10^k
+  const k = digits-1;
+  const denominator = 10n**BigInt(k);
+
+  const m = n*S/denominator;
+
+  const lnM = lnFixed(m,S);
+  const ln10 = lnFixed(10n*S,S);
+
+  return lnM + BigInt(k)*ln10;
+}
+
+function log10Integer(n,p) {
+  const S = 10n**BigInt(p);
+  const a = lnInteger(n,p);
+  const b = lnFixed(10n*S,S);
+
+  return a*S/b;
+}
+
+// ===================================
+// 階乗
+// ===================================
+
+function factorial(n) {
+  if (n < 0n) throw Error("負の階乗は未対応です。");
+  if (n > 10000n) throw Error("階乗は10000までです。");
+
+  let r = 1n;
+
+  for (let i=2n; i<=n; i++) {
+    r *= i;
+  }
+
+  return checkSize(r);
+}
+
+// ===================================
+// 累乗
+// ===================================
+
+function power(a,b) {
+  if (b < 0n)
+    throw Error("負の指数は未対応です。");
+
+  if (b > 100000n)
+    throw Error("指数が大きすぎます。");
+
+  if (a === 0n && b === 0n)
+    throw Error("0^0は未定義として扱います。");
+
+  if (a === 0n || a === 1n) return a;
+
+  const estimated =
+    BigInt(a.toString().replace("-","").length)*b;
+
+  if (estimated > BigInt(MAX_DIGITS))
+    throw Error("累乗の結果が大きすぎます。");
+
+  return checkSize(a**b);
+}
+
+// ===================================
+// テトレーション
+// a ↑↑ h
+// ===================================
+
+function tetration(a,h) {
+  if (a < 0n) throw Error("底は0以上にしてください。");
+  if (h < 1n) throw Error("高さは1以上です。");
+  if (h > 10n) throw Error("高さは最大10です。");
+
+  if (h === 1n) return a;
+
+  let r = a;
+
+  for (let i=2n; i<=h; i++) {
+    if (a === 0n) {
+      r = r === 0n ? 1n : 0n;
+      continue;
+    }
+
+    if (a === 1n) {
+      r = 1n;
+      continue;
+    }
+
+    if (r > BigInt(MAX_DIGITS))
+      throw Error("テトレーションが大きすぎます。");
+
+    const estimate =
+      r * BigInt(a.toString().length);
+
+    if (estimate > BigInt(MAX_DIGITS))
+      throw Error("テトレーションの結果が大きすぎます。");
+
+    r = a**r;
+  }
+
+  return checkSize(r);
+}
+
+// ===================================
+// 三平方
+// ===================================
+
+function pythagorean(a,b,p) {
+  const n = a*a+b*b;
+  const root = sqrtFixed(n,p);
+
+  const S = 10n**BigInt(p);
+
+  return {
+    square:n,
+    root,
+    exact:root*root === n*S*S
+  };
+}
+
+// ===================================
+// メイン計算
+// ===================================
+
+function calculate() {
+  const output = document.getElementById("result");
+  const status = document.getElementById("status");
+
+  try {
+    status.textContent = "計算中...";
+
+    const a = readInt("a");
+    const b = readInt("b");
+    const p = getPrecision();
+
+    const {S,format} = fixedSystem(p);
+
+    const op = document.getElementById("op").value;
+
+    let answer = "";
+    let label = "";
+
+    switch(op) {
+
+      case "mul":
+        answer = checkSize(a*b).toString();
+        label = "掛け算";
+        break;
+
+      case "div":
+        if (b === 0n) throw Error("0で割れません。");
+
+        answer = format(a*S/b);
+        label = "割り算";
+        break;
+
+      case "pow":
+        answer = power(a,b).toString();
+        label = "累乗";
+        break;
+
+      case "fact":
+        answer = factorial(a).toString();
+        label = "階乗";
+        break;
+
+      case "sqrt": {
+        const r = sqrtFixed(a,p);
+
+        answer = format(r);
+
+        const low = r*r;
+        const high = (r+1n)*(r+1n);
+        const target = a*S*S;
+
+        answer +=
+          "\n\n不等式による確認:\n" +
+          low + " ≤ " + target +
+          "\n" + target + " < " + high;
+
+        label = "平方根";
+        break;
+      }
+
+      case "log": {
+        const r = log10Integer(a,p);
+
+        answer = format(r);
+
+        answer +=
+          "\n\n不等式による区間:\n" +
+          "10^(" + answer + ") ≤ " + a +
+          " < 10^(" + (format(r+1n)) + ")";
+
+        label = "常用対数";
+        break;
+      }
+
+      case "ln": {
+        const r = lnInteger(a,p);
+
+        answer = format(r);
+        label = "自然対数";
+        break;
+      }
+
+      case "pyth": {
+        const r = pythagorean(a,b,p);
+
+        answer =
+          "a²+b² = " + r.square +
+          "\n\nc ≈ " + format(r.root) +
+          "\n\n平方根の小数精度: " + p +
+          "桁\n完全平方数か: " +
+          (r.exact ? "YES" : "NO");
+
+        label = "三平方";
+        break;
+      }
+
+      case "tet":
+        answer = tetration(a,b).toString();
+        label = "テトレーション";
+        break;
+    }
+
+    output.textContent = answer;
+    status.textContent = "計算成功！";
+
+    history.unshift({
+      name:label,
+      a:a.toString(),
+      b:b.toString(),
+      result:answer
+    });
+
+    if (history.length > 20) history.pop();
+
+    showHistory();
+
+  } catch(e) {
+    output.textContent = "ERROR:\n" + e.message;
+    status.textContent = "計算エラー";
+  }
+}
+
+// ===================================
+// 履歴
+// ===================================
+
+function showHistory() {
+  const box = document.getElementById("history");
+
+  box.textContent = "";
+
+  history.forEach(item => {
+    const div = document.createElement("div");
+    div.className = "history";
+
+    div.textContent =
+      item.name + " : " +
+      item.a + " / " + item.b +
+      "\n" + item.result;
+
+    box.appendChild(div);
+  });
+
+  if (history.length === 0)
+    box.textContent = "まだ履歴がありません。";
+}
+
+// ===================================
+// コピー
+// ===================================
+
+function copyResult() {
+  const text = document.getElementById("result").textContent;
+
+  navigator.clipboard.writeText(text)
+    .then(() => {
+      document.getElementById("status").textContent =
+        "コピーしました！";
+    })
+    .catch(() => {
+      document.getElementById("status").textContent =
+        "コピーできませんでした。";
+    });
+}
+
+// ===================================
+// クリア
+// ===================================
+
+function clearAll() {
+  document.getElementById("a").value = "";
+  document.getElementById("b").value = "";
+  document.getElementById("result").textContent =
+    "ここに結果が表示されます。";
+  document.getElementById("status").textContent = "待機中";
+}
+
+</script>
+</body>
+</html>

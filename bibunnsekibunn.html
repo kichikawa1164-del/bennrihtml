@@ -1,0 +1,572 @@
+
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NEON CALCULUS ENGINE 2.0</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjs/13.2.0/math.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/nerdamer@1.1.13/nerdamer.core.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/nerdamer@1.1.13/Calculus.js"></script>
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;padding:20px;background:#050914;color:#e8faff;
+ font-family:Arial,Meiryo,sans-serif;
+}
+header{text-align:center;margin-bottom:20px}
+h1{
+ color:#00eaff;font-size:clamp(25px,5vw,42px);
+ text-shadow:0 0 10px #00eaff,0 0 30px #008cff;
+}
+.sub{color:#829dbb}
+.lang{display:flex;justify-content:center;gap:10px;margin-top:15px}
+.layout{
+ max-width:1250px;margin:auto;
+ display:grid;grid-template-columns:340px 1fr;gap:16px;
+}
+.panel{
+ background:#0c1427;border:1px solid #17446a;
+ border-radius:13px;padding:17px;
+ box-shadow:0 0 15px #00aaff20;
+}
+h2{font-size:17px;color:#00eaff;margin-top:0}
+label{display:block;color:#9bbbd4;font-size:13px;margin:13px 0 6px}
+input,select{
+ width:100%;padding:10px;background:#050b18;
+ color:#00eaff;border:1px solid #245477;border-radius:7px;
+ font-size:15px;
+}
+input[type=range]{padding:0;accent-color:#00eaff}
+button{
+ background:#071d32;color:#00eaff;border:1px solid #00bfe8;
+ border-radius:7px;padding:9px 12px;cursor:pointer;
+}
+button:hover{background:#00cfff;color:#00101c;box-shadow:0 0 12px #00eaff}
+button.active{background:#00cfff;color:#00101c}
+.buttons{display:flex;flex-wrap:wrap;gap:7px;margin-top:12px}
+.value{
+ background:#050b18;border:1px solid #1b5274;
+ border-radius:8px;padding:12px;margin-top:8px;
+ color:#70ffbd;overflow-wrap:anywhere;
+ font-family:Consolas,monospace;white-space:pre-wrap;
+}
+#graph{
+ width:100%;height:490px;background:#050b18;
+ border:1px solid #17446a;border-radius:9px;display:block;
+}
+.checks{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.checks label{margin:0}
+.checks input{width:auto}
+.small{font-size:12px;color:#829dbb}
+.section{margin-bottom:16px}
+@media(max-width:850px){
+ .layout{grid-template-columns:1fr}
+ #graph{height:380px}
+}
+</style>
+</head>
+<body>
+
+<header>
+<h1>∫ NEON CALCULUS ENGINE ∫</h1>
+<div class="sub" id="subtitle"></div>
+<div class="lang">
+<button id="jaButton" onclick="setLanguage('ja')">🇯🇵 日本語</button>
+<button id="enButton" onclick="setLanguage('en')">🇺🇸 English</button>
+</div>
+</header>
+
+<div class="layout">
+<div>
+
+<section class="panel section">
+<h2 data-i18n="functionInput"></h2>
+<label data-i18n="functionLabel"></label>
+<input id="fn" value="x^3-3*x^2+2*x">
+
+<div class="buttons">
+<button onclick="preset('x^3-3*x^2+2*x')" data-i18n="initialFunction"></button>
+<button onclick="preset('sin(x)')">sin(x)</button>
+<button onclick="preset('cos(x)')">cos(x)</button>
+<button onclick="preset('exp(x)')">e^x</button>
+<button onclick="preset('1/x')">1/x</button>
+</div>
+
+<label data-i18n="order"></label>
+<input id="order" type="number" min="1" max="20" value="1">
+
+<label data-i18n="displayMode"></label>
+<select id="mode">
+<option value="f" data-i18n="functionOnly"></option>
+<option value="d" data-i18n="derivativeOnly"></option>
+<option value="both" data-i18n="both"></option>
+</select>
+
+<div class="buttons">
+<button onclick="update()" data-i18n="update"></button>
+<button onclick="clearAll()" data-i18n="clear"></button>
+</div>
+</section>
+
+<section class="panel section">
+<h2 data-i18n="derivative"></h2>
+<div class="value" id="derivative">---</div>
+
+<label data-i18n="tangentPosition"></label>
+<input id="tangentX" type="range" min="-5" max="5" step="0.01" value="1">
+<div class="small" id="tangentValue"></div>
+<div class="value" id="tangentResult">---</div>
+</section>
+
+<section class="panel section">
+<h2 data-i18n="integration"></h2>
+<div class="value" id="indefinite">---</div>
+
+<label data-i18n="lowerBound"></label>
+<input id="a" type="range" min="-5" max="5" step="0.01" value="-1">
+<div class="small" id="aValue"></div>
+
+<label data-i18n="upperBound"></label>
+<input id="b" type="range" min="-5" max="5" step="0.01" value="2">
+<div class="small" id="bValue"></div>
+
+<div class="value" id="integralResult">---</div>
+</section>
+
+<section class="panel">
+<h2 data-i18n="displaySettings"></h2>
+
+<label data-i18n="xRange"></label>
+<div style="display:flex;gap:8px">
+<input id="xmin" type="number" value="-5">
+<input id="xmax" type="number" value="5">
+</div>
+
+<label data-i18n="yRange"></label>
+<div style="display:flex;gap:8px">
+<input id="ymin" type="number" value="-10">
+<input id="ymax" type="number" value="10">
+</div>
+
+<div class="checks">
+<label><input type="checkbox" id="showGrid" checked> <span data-i18n="grid"></span></label>
+<label><input type="checkbox" id="showTangent" checked> <span data-i18n="tangent"></span></label>
+<label><input type="checkbox" id="showArea" checked> <span data-i18n="area"></span></label>
+<label><input type="checkbox" id="showDerivative"> <span data-i18n="derivativeLine"></span></label>
+</div>
+</section>
+</div>
+
+<div>
+<section class="panel">
+<h2 data-i18n="graphTitle"></h2>
+<canvas id="graph"></canvas>
+<div class="small" id="legend"></div>
+</section>
+
+<section class="panel section" style="margin-top:16px">
+<h2 data-i18n="analysisTitle"></h2>
+<div class="value" id="analysis">---</div>
+</section>
+</div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+
+let language="ja";
+let compiled=null;
+let derivativeCompiled=null;
+
+const words={
+ja:{
+subtitle:"リアルタイム微分・積分・グラフ計算システム",
+functionInput:"FUNCTION INPUT / 関数入力",
+functionLabel:"関数 f(x)",
+initialFunction:"初期関数",
+order:"微分階数",
+displayMode:"表示モード",
+functionOnly:"f(x) 関数",
+derivativeOnly:"f'(x) 導関数",
+both:"f(x) + f'(x)",
+update:"解析更新",
+clear:"クリア",
+derivative:"DERIVATIVE / 微分",
+tangentPosition:"接線の位置 x₀",
+integration:"INTEGRATION / 積分",
+lowerBound:"積分区間 a",
+upperBound:"積分区間 b",
+displaySettings:"DISPLAY SETTINGS / 表示設定",
+xRange:"X軸の範囲",
+yRange:"Y軸の範囲",
+grid:"グリッド",
+tangent:"接線",
+area:"積分面積",
+derivativeLine:"導関数",
+graphTitle:"REAL-TIME GRAPH / リアルタイムグラフ",
+analysisTitle:"NUMERICAL ANALYSIS / 数値解析",
+legend:"青：関数 f(x) ／ 紫：導関数 ／ ピンク：接線 ／ 緑：積分面積",
+error:"数式エラー：関数を確認してください。",
+noTangent:"接線を計算できません。",
+noIntegral:"積分式を求められません。",
+integralResult:"定積分結果",
+analysisX:"x",
+analysisF:"f(x)",
+analysisD:"f'(x)",
+tangentEquation:"接線の式",
+integralEquation:"積分結果",
+undefined:"未定義",
+rangeError:"範囲を確認してください。"
+},
+en:{
+subtitle:"REAL-TIME DIFFERENTIATION, INTEGRATION & GRAPH SYSTEM",
+functionInput:"FUNCTION INPUT",
+functionLabel:"Function f(x)",
+initialFunction:"Default Function",
+order:"Derivative Order",
+displayMode:"Display Mode",
+functionOnly:"f(x) Function",
+derivativeOnly:"f'(x) Derivative",
+both:"f(x) + f'(x)",
+update:"Update Analysis",
+clear:"Clear",
+derivative:"DERIVATIVE",
+tangentPosition:"Tangent Position x₀",
+integration:"INTEGRATION",
+lowerBound:"Lower Bound a",
+upperBound:"Upper Bound b",
+displaySettings:"DISPLAY SETTINGS",
+xRange:"X-axis Range",
+yRange:"Y-axis Range",
+grid:"Grid",
+tangent:"Tangent",
+area:"Integral Area",
+derivativeLine:"Derivative",
+graphTitle:"REAL-TIME GRAPH",
+analysisTitle:"NUMERICAL ANALYSIS",
+legend:"Cyan: f(x) / Purple: Derivative / Pink: Tangent / Green: Integral Area",
+error:"Expression error: Please check your function.",
+noTangent:"Cannot calculate tangent.",
+noIntegral:"Cannot find an integral expression.",
+integralResult:"Definite Integral",
+analysisX:"x",
+analysisF:"f(x)",
+analysisD:"f'(x)",
+tangentEquation:"Tangent equation",
+integralEquation:"Integral result",
+undefined:"Undefined",
+rangeError:"Check the graph range."
+}
+};
+
+function t(key){return words[language][key]||key;}
+
+function setLanguage(lang){
+ language=lang;
+ document.documentElement.lang=lang;
+
+ $("jaButton").classList.toggle("active",lang==="ja");
+ $("enButton").classList.toggle("active",lang==="en");
+
+ document.querySelectorAll("[data-i18n]").forEach(el=>{
+  el.textContent=t(el.dataset.i18n);
+ });
+
+ $("subtitle").textContent=t("subtitle");
+ $("legend").textContent=t("legend");
+ document.title="NEON CALCULUS ENGINE 2.0";
+
+ updateTangent();
+ updateIntegral();
+ updateAnalysis();
+}
+
+function preset(s){
+ $("fn").value=s;
+ update();
+}
+
+function getValue(comp,x){
+ try{
+  const y=comp.evaluate({x});
+  return typeof y==="number"&&Number.isFinite(y)?y:NaN;
+ }catch(e){return NaN;}
+}
+
+function update(){
+ const expression=$("fn").value.trim();
+ if(!expression)return;
+
+ try{
+  compiled=math.compile(expression);
+
+  let order=Math.max(1,Math.min(20,Math.floor(Number($("order").value)||1)));
+  let d=expression;
+
+  for(let i=0;i<order;i++){
+   d=math.derivative(d,"x").toString();
+  }
+
+  derivativeCompiled=math.compile(d);
+  $("derivative").textContent="f^("+order+")(x) = "+d;
+
+  try{
+   const integral=nerdamer.integrate(expression,"x").toString();
+   $("indefinite").textContent="∫f(x)dx = "+integral+" + C";
+  }catch(e){
+   $("indefinite").textContent=t("noIntegral");
+  }
+
+  updateTangent();
+  updateIntegral();
+  updateAnalysis();
+  draw();
+
+ }catch(e){
+  $("derivative").textContent=t("error");
+  $("analysis").textContent=t("error");
+ }
+}
+
+function updateTangent(){
+ if(!compiled||!derivativeCompiled)return;
+
+ const x=Number($("tangentX").value);
+ const y=getValue(compiled,x);
+ const slope=getValue(derivativeCompiled,x);
+
+ $("tangentValue").textContent="x₀ = "+x.toFixed(2);
+
+ if(Number.isFinite(y)&&Number.isFinite(slope)){
+  $("tangentResult").textContent=
+   t("tangentEquation")+": y = "+
+   slope.toFixed(5)+"(x - "+x.toFixed(3)+") + "+y.toFixed(5);
+ }else{
+  $("tangentResult").textContent=t("noTangent");
+ }
+ draw();
+}
+
+function simpson(a,b,n=1000){
+ if(a===b)return 0;
+ if(a>b)return -simpson(b,a,n);
+ if(n%2)n++;
+
+ const h=(b-a)/n;
+ let sum=getValue(compiled,a)+getValue(compiled,b);
+
+ for(let i=1;i<n;i++){
+  const y=getValue(compiled,a+i*h);
+  if(!Number.isFinite(y))return NaN;
+  sum+=(i%2===0?2:4)*y;
+ }
+
+ return sum*h/3;
+}
+
+function updateIntegral(){
+ if(!compiled)return;
+
+ const a=Number($("a").value);
+ const b=Number($("b").value);
+
+ $("aValue").textContent="a = "+a.toFixed(2);
+ $("bValue").textContent="b = "+b.toFixed(2);
+
+ const result=simpson(a,b);
+
+ $("integralResult").textContent=
+  t("integralResult")+": "+
+  (Number.isFinite(result)?result.toFixed(10):t("undefined"));
+
+ draw();
+}
+
+function draw(){
+ const canvas=$("graph");
+ const rect=canvas.getBoundingClientRect();
+ if(!rect.width)return;
+
+ const dpr=window.devicePixelRatio||1;
+ canvas.width=rect.width*dpr;
+ canvas.height=rect.height*dpr;
+
+ const ctx=canvas.getContext("2d");
+ ctx.setTransform(dpr,0,0,dpr,0,0);
+
+ const W=rect.width,H=rect.height;
+ const xmin=Number($("xmin").value);
+ const xmax=Number($("xmax").value);
+ const ymin=Number($("ymin").value);
+ const ymax=Number($("ymax").value);
+
+ if(!(xmin<xmax&&ymin<ymax))return;
+
+ const X=x=>(x-xmin)/(xmax-xmin)*W;
+ const Y=y=>H-(y-ymin)/(ymax-ymin)*H;
+
+ ctx.fillStyle="#050b18";
+ ctx.fillRect(0,0,W,H);
+
+ if($("showGrid").checked){
+  ctx.strokeStyle="#152944";
+  ctx.lineWidth=1;
+
+  for(let x=Math.ceil(xmin);x<=xmax;x++){
+   ctx.beginPath();ctx.moveTo(X(x),0);ctx.lineTo(X(x),H);ctx.stroke();
+  }
+  for(let y=Math.ceil(ymin);y<=ymax;y++){
+   ctx.beginPath();ctx.moveTo(0,Y(y));ctx.lineTo(W,Y(y));ctx.stroke();
+  }
+ }
+
+ ctx.strokeStyle="#7894aa";
+ ctx.lineWidth=1.5;
+
+ if(xmin<=0&&xmax>=0){
+  ctx.beginPath();ctx.moveTo(X(0),0);ctx.lineTo(X(0),H);ctx.stroke();
+ }
+ if(ymin<=0&&ymax>=0){
+  ctx.beginPath();ctx.moveTo(0,Y(0));ctx.lineTo(W,Y(0));ctx.stroke();
+ }
+
+ function trace(fn,color,width=2,glow=8){
+  ctx.beginPath();
+  let started=false;
+  const count=Math.max(400,Math.floor(W*2));
+
+  for(let i=0;i<=count;i++){
+   const x=xmin+(xmax-xmin)*i/count;
+   const y=fn(x);
+
+   if(!Number.isFinite(y)||Math.abs(y)>1e7){
+    started=false;continue;
+   }
+
+   const sx=X(x),sy=Y(y);
+
+   if(sy<-H*5||sy>H*6){
+    started=false;continue;
+   }
+
+   if(!started){ctx.moveTo(sx,sy);started=true;}
+   else ctx.lineTo(sx,sy);
+  }
+
+  ctx.strokeStyle=color;
+  ctx.lineWidth=width;
+  ctx.shadowColor=color;
+  ctx.shadowBlur=glow;
+  ctx.stroke();
+  ctx.shadowBlur=0;
+ }
+
+ if($("showArea").checked){
+  const a=Number($("a").value);
+  const b=Number($("b").value);
+  const left=Math.min(a,b),right=Math.max(a,b);
+
+  ctx.beginPath();
+  ctx.moveTo(X(left),Y(0));
+
+  let valid=true;
+
+  for(let i=0;i<=300;i++){
+   const x=left+(right-left)*i/300;
+   const y=getValue(compiled,x);
+   if(!Number.isFinite(y)){valid=false;break;}
+   ctx.lineTo(X(x),Y(y));
+  }
+
+  if(valid){
+   ctx.lineTo(X(right),Y(0));
+   ctx.closePath();
+   ctx.fillStyle="rgba(0,255,140,0.17)";
+   ctx.fill();
+   ctx.strokeStyle="#00ff99";
+   ctx.stroke();
+  }
+ }
+
+ const mode=$("mode").value;
+
+ if(mode==="f"||mode==="both"){
+  trace(x=>getValue(compiled,x),"#00eaff",2.5,9);
+ }
+
+ if(mode==="d"||mode==="both"||$("showDerivative").checked){
+  trace(x=>getValue(derivativeCompiled,x),"#ad70ff",2,8);
+ }
+
+ if($("showTangent").checked){
+  const x0=Number($("tangentX").value);
+  const y0=getValue(compiled,x0);
+  const slope=getValue(derivativeCompiled,x0);
+
+  if(Number.isFinite(y0)&&Number.isFinite(slope)){
+   trace(x=>y0+slope*(x-x0),"#ff3dce",2,9);
+   ctx.fillStyle="#ff3dce";
+   ctx.beginPath();
+   ctx.arc(X(x0),Y(y0),5,0,Math.PI*2);
+   ctx.fill();
+  }
+ }
+}
+
+function updateAnalysis(){
+ if(!compiled)return;
+
+ const points=[-2,-1,0,1,2];
+ const lines=[];
+
+ for(const x of points){
+  const y=getValue(compiled,x);
+  const d=getValue(derivativeCompiled,x);
+
+  lines.push(
+   t("analysisX")+" = "+x+
+   " : "+t("analysisF")+" = "+
+   (Number.isFinite(y)?y.toFixed(5):t("undefined"))+
+   " / "+t("analysisD")+" = "+
+   (Number.isFinite(d)?d.toFixed(5):t("undefined"))
+  );
+ }
+
+ $("analysis").textContent=lines.join("\n");
+}
+
+function clearAll(){
+ $("fn").value="";
+ compiled=null;
+ derivativeCompiled=null;
+
+ ["derivative","indefinite","integralResult",
+  "tangentResult","analysis"].forEach(id=>{
+  $(id).textContent="---";
+ });
+ draw();
+}
+
+$("fn").addEventListener("input",update);
+$("order").addEventListener("input",update);
+$("mode").addEventListener("change",draw);
+$("tangentX").addEventListener("input",updateTangent);
+$("a").addEventListener("input",updateIntegral);
+$("b").addEventListener("input",updateIntegral);
+
+[
+ "xmin","xmax","ymin","ymax",
+ "showGrid","showTangent","showArea","showDerivative"
+].forEach(id=>{
+ $(id).addEventListener("input",draw);
+ $(id).addEventListener("change",draw);
+});
+
+window.addEventListener("resize",draw);
+
+setLanguage("ja");
+update();
+</script>
+</body>
+</html>

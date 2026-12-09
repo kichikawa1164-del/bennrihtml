@@ -1,0 +1,658 @@
+
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PI MILLION CALCULATOR</title>
+
+<style>
+* {box-sizing:border-box}
+
+body {
+  margin:0;
+  padding:20px;
+  background:#edf1f5;
+  color:#172b40;
+  font-family:Arial,sans-serif;
+  text-align:center;
+}
+
+h1 {
+  color:#245b91;
+  font-size:32px;
+}
+
+.panel {
+  max-width:850px;
+  margin:15px auto;
+  padding:20px;
+  background:white;
+  border:1px solid #cbd5e1;
+  border-radius:12px;
+}
+
+input,button {
+  padding:10px;
+  margin:5px;
+  border:1px solid #aab7c5;
+  border-radius:6px;
+  font-size:15px;
+}
+
+input {width:140px}
+
+button {
+  background:#e8f1fa;
+  cursor:pointer;
+}
+
+button:hover {background:#cbdff2}
+
+button:disabled {
+  opacity:.5;
+  cursor:not-allowed;
+}
+
+#start {
+  background:#2868a5;
+  color:white;
+  font-weight:bold;
+  padding:13px 35px;
+}
+
+#stop {
+  background:#a83d3d;
+  color:white;
+}
+
+#progressBar {
+  width:100%;
+  height:22px;
+  background:#dce4ed;
+  border-radius:20px;
+  overflow:hidden;
+}
+
+#progress {
+  width:0%;
+  height:100%;
+  background:#347db9;
+  transition:width .15s;
+}
+
+#status {
+  font-weight:bold;
+  color:#2868a5;
+}
+
+.stats {
+  display:flex;
+  justify-content:center;
+  flex-wrap:wrap;
+  gap:25px;
+}
+
+.stat strong {
+  display:block;
+  font-size:24px;
+  color:#2868a5;
+}
+
+.stat {
+  min-width:110px;
+}
+
+#result {
+  width:100%;
+  height:220px;
+  resize:vertical;
+  background:#f7f9fc;
+  color:#152e49;
+  font-family:monospace;
+  font-size:13px;
+  line-height:1.6;
+  overflow-wrap:anywhere;
+}
+
+.small {
+  color:#64748b;
+  font-size:13px;
+}
+
+.warning {
+  color:#a65b16;
+  background:#fff5e7;
+  padding:12px;
+  border-radius:8px;
+  font-size:14px;
+}
+</style>
+</head>
+
+<body>
+
+<h1>π MILLION CALCULATOR</h1>
+<p>超高精度・円周率計算システム</p>
+
+<div class="panel">
+
+<h3>🔢 計算設定</h3>
+
+<p>小数点以下の桁数</p>
+
+<input
+ id="digits"
+ type="number"
+ min="1"
+ max="1000000"
+ value="1000"
+>
+
+<p class="small">
+1～1,000,000桁
+</p>
+
+<button id="start">π 計算開始！！</button>
+<button id="stop" disabled>計算中止</button>
+
+<p class="warning">
+100万桁は大量のメモリと計算時間を必要とするよ。
+PCの性能によってはブラウザが重くなる場合があるよ。
+</p>
+
+</div>
+
+<div class="panel">
+
+<h3>📊 計算状況</h3>
+
+<div id="progressBar">
+<div id="progress"></div>
+</div>
+
+<p id="status">待機中</p>
+
+<div class="stats">
+
+<div class="stat">
+<strong id="terms">0</strong>
+項数
+</div>
+
+<div class="stat">
+<strong id="percent">0%</strong>
+進捗
+</div>
+
+<div class="stat">
+<strong id="count">0</strong>
+計算桁数
+</div>
+
+<div class="stat">
+<strong id="time">0</strong>
+秒
+</div>
+
+</div>
+
+</div>
+
+<div class="panel">
+
+<h3>π 計算結果</h3>
+
+<textarea id="result" readonly
+placeholder="ここに計算結果が表示されるよ"></textarea>
+
+<p class="small" id="previewInfo">
+結果は先頭部分を表示するよ。完全版はTXTで保存できるよ。
+</p>
+
+<button id="download" disabled>
+TXTで全桁保存
+</button>
+
+<button id="copy" disabled>
+先頭部分をコピー
+</button>
+
+</div>
+
+<div class="panel">
+
+<h3>⚙️ 使用アルゴリズム</h3>
+
+<p><b>Chudnovsky Algorithm</b></p>
+<p><b>Binary Splitting</b></p>
+
+\[
+\pi=
+\frac{426880\sqrt{10005}}{
+\displaystyle\sum_{k=0}^{\infty}
+\frac{(-1)^k(6k)!(13591409+545140134k)}
+{(3k)!(k!)^3 640320^{3k}}
+}
+\]
+
+<p class="small">
+二分分割法によって級数の積と和を効率的に計算するよ。
+</p>
+
+</div>
+
+<script>
+
+// =====================================
+// Web Worker
+// =====================================
+
+const workerCode = `
+
+const A = 13591409n;
+const B = 545140134n;
+const C = 10939058860032000n;
+const D = 262537412640768000n;
+
+let completed = 0;
+let total = 0;
+
+function sqrtBigInt(n) {
+
+  if(n < 0n) throw new Error("Negative");
+
+  if(n < 2n) return n;
+
+  let x = n;
+  let y = (x + 1n) / 2n;
+
+  while(y < x) {
+
+    x = y;
+    y = (x + n / x) / 2n;
+  }
+
+  return x;
+}
+
+// =====================================
+// Binary Splitting
+// =====================================
+
+function binarySplit(a,b) {
+
+  if(b-a === 1) {
+
+    completed++;
+
+    if(completed % 256 === 0 ||
+       completed === total) {
+
+      postMessage({
+        type:"progress",
+        completed,
+        total
+      });
+    }
+
+    if(a === 0) {
+
+      return {
+        P:1n,
+        Q:1n,
+        T:A
+      };
+    }
+
+    const k = BigInt(a);
+
+    const P =
+      (6n*k-5n) *
+      (2n*k-1n) *
+      (6n*k-1n);
+
+    const Q =
+      k*k*k*C;
+
+    let T = P*(A+B*k);
+
+    if(a%2 === 1) T=-T;
+
+    return {P,Q,T};
+  }
+
+  const m = Math.floor((a+b)/2);
+
+  const left = binarySplit(a,m);
+  const right = binarySplit(m,b);
+
+  const P = left.P*right.P;
+  const Q = left.Q*right.Q;
+
+  const T =
+    left.T*right.Q +
+    left.P*right.T;
+
+  return {P,Q,T};
+}
+
+// =====================================
+// メイン計算
+// =====================================
+
+function calculate(digits) {
+
+  const guard = 12;
+
+  const precision = digits+guard;
+
+  const BASE =
+    10n**BigInt(precision);
+
+  total = Math.ceil(digits/14)+2;
+  completed = 0;
+
+  postMessage({
+    type:"stage",
+    text:"二分分割計算を開始..."
+  });
+
+  const result = binarySplit(0,total);
+
+  postMessage({
+    type:"stage",
+    text:"平方根を計算中..."
+  });
+
+  const sqrt =
+    sqrtBigInt(10005n*BASE*BASE);
+
+  postMessage({
+    type:"stage",
+    text:"円周率を計算中..."
+  });
+
+  const piScaled =
+    (426880n*sqrt*result.Q)/result.T;
+
+  const rounded =
+    piScaled/(10n**BigInt(guard));
+
+  let text = rounded.toString();
+
+  text = text.padStart(digits+1,"0");
+
+  const integerPart = text.slice(0,-digits);
+  const decimalPart = text.slice(-digits);
+
+  return integerPart+"."+decimalPart;
+}
+
+onmessage = function(e) {
+
+  try {
+
+    const digits = e.data.digits;
+
+    const start = Date.now();
+
+    const answer = calculate(digits);
+
+    postMessage({
+      type:"complete",
+      answer,
+      elapsed:(Date.now()-start)/1000,
+      digits
+    });
+
+  } catch(error) {
+
+    postMessage({
+      type:"error",
+      message:String(error)
+    });
+  }
+};
+
+`;
+
+// =====================================
+// UI
+// =====================================
+
+const $ = id => document.getElementById(id);
+
+let worker = null;
+let fullResult = "";
+let startTime = 0;
+let timer = null;
+
+function setProgress(value) {
+
+  value = Math.max(0,Math.min(100,value));
+
+  $("progress").style.width=value+"%";
+  $("percent").textContent=value.toFixed(1)+"%";
+}
+
+// =====================================
+// 計算開始
+// =====================================
+
+$("start").onclick = () => {
+
+  if(worker) return;
+
+  const digits = Number($("digits").value);
+
+  if(!Number.isInteger(digits) ||
+     digits<1 ||
+     digits>1000000) {
+
+    alert("1～1000000の整数を入力してね！");
+    return;
+  }
+
+  fullResult="";
+
+  $("result").value="";
+  $("terms").textContent="0";
+  $("count").textContent="0";
+  $("time").textContent="0";
+
+  setProgress(0);
+
+  $("status").textContent="Workerを起動中...";
+
+  $("start").disabled=true;
+  $("stop").disabled=false;
+
+  $("download").disabled=true;
+  $("copy").disabled=true;
+
+  startTime=Date.now();
+
+  timer=setInterval(()=>{
+
+    $("time").textContent=
+      ((Date.now()-startTime)/1000).toFixed(1);
+
+  },100);
+
+  try {
+
+    const blob = new Blob(
+      [workerCode],
+      {type:"text/javascript"}
+    );
+
+    const url = URL.createObjectURL(blob);
+
+    worker = new Worker(url);
+
+    URL.revokeObjectURL(url);
+
+    worker.onmessage = e => {
+
+      const data=e.data;
+
+      if(data.type==="stage") {
+
+        $("status").textContent=data.text;
+      }
+
+      if(data.type==="progress") {
+
+        $("terms").textContent=
+          data.completed.toLocaleString();
+
+        setProgress(
+          data.completed/data.total*90
+        );
+
+        $("status").textContent=
+          "二分分割計算中...";
+      }
+
+      if(data.type==="complete") {
+
+        fullResult=data.answer;
+
+        $("result").value=
+          fullResult.slice(0,2000);
+
+        $("previewInfo").textContent=
+          "先頭2000文字を表示中。完全版はTXTで保存できるよ。";
+
+        $("count").textContent=
+          data.digits.toLocaleString();
+
+        setProgress(100);
+
+        $("status").textContent=
+          "計算完了！！";
+
+        finish();
+
+        $("download").disabled=false;
+        $("copy").disabled=false;
+      }
+
+      if(data.type==="error") {
+
+        $("status").textContent=
+          "エラー："+data.message;
+
+        finish();
+      }
+    };
+
+    worker.onerror = e => {
+
+      $("status").textContent=
+        "Workerエラー："+e.message;
+
+      finish();
+    };
+
+    worker.postMessage({digits});
+
+  } catch(e) {
+
+    $("status").textContent=
+      "起動エラー："+e.message;
+
+    finish();
+  }
+};
+
+// =====================================
+// 終了処理
+// =====================================
+
+function finish() {
+
+  if(timer) {
+    clearInterval(timer);
+    timer=null;
+  }
+
+  if(worker) {
+    worker.terminate();
+    worker=null;
+  }
+
+  $("start").disabled=false;
+  $("stop").disabled=true;
+}
+
+// =====================================
+// 中止
+// =====================================
+
+$("stop").onclick=()=>{
+
+  if(!worker) return;
+
+  finish();
+
+  $("status").textContent=
+    "計算を中止したよ。";
+
+};
+
+// =====================================
+// TXT保存
+// =====================================
+
+$("download").onclick=()=>{
+
+  if(!fullResult) return;
+
+  const blob=new Blob(
+    [fullResult],
+    {type:"text/plain;charset=utf-8"}
+  );
+
+  const url=URL.createObjectURL(blob);
+
+  const a=document.createElement("a");
+
+  a.href=url;
+  a.download="pi_1000000_digits.txt";
+
+  a.click();
+
+  setTimeout(()=>{
+    URL.revokeObjectURL(url);
+  },1000);
+};
+
+// =====================================
+// コピー
+// =====================================
+
+$("copy").onclick=async()=>{
+
+  if(!fullResult) return;
+
+  try {
+
+    await navigator.clipboard.writeText(
+      fullResult.slice(0,2000)
+    );
+
+    $("status").textContent=
+      "先頭2000文字をコピーしたよ！";
+
+  } catch(e) {
+
+    alert("コピーできませんでした。");
+  }
+};
+
+</script>
+
+</body>
+</html>
