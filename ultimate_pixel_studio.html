@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#10182b">
+<title>ULTIMATE PIXEL STUDIO 100</title>
+<style>
+:root{color-scheme:dark;--bg:#0a1020;--panel:#121e33;--panel2:#1a2a43;--line:#294666;--cyan:#36e7ff;--text:#edf7ff;--muted:#9bb3ca}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#182f4d,var(--bg) 55%);color:var(--text);font-family:system-ui,"Segoe UI",sans-serif}
+header{padding:22px 16px;text-align:center;border-bottom:1px solid var(--line)}h1{margin:0;color:var(--cyan);font-size:clamp(24px,4vw,40px);text-shadow:0 0 18px #00bde9}header p{margin:8px 0 0;color:var(--muted)}
+main{max-width:1500px;margin:auto;padding:16px;display:grid;grid-template-columns:270px minmax(0,1fr);gap:16px}
+.panel{background:#101b2e;border:1px solid var(--line);border-radius:15px;padding:14px;min-width:0}.panel h2{font-size:17px;color:var(--cyan);margin:0 0 12px}
+button,input,select{font:inherit}button{background:#19314d;color:var(--text);border:1px solid #3a6488;border-radius:8px;padding:8px 11px;cursor:pointer}button:hover{border-color:var(--cyan);background:#204363}button.active{background:#07516a;border-color:var(--cyan);color:#fff}button:disabled{opacity:.4;cursor:not-allowed}
+input,select{background:#091426;color:var(--text);border:1px solid #355574;border-radius:7px;padding:8px;max-width:100%}input:focus,select:focus{outline:1px solid var(--cyan)}
+label{display:block;color:var(--muted);font-size:12px;margin:9px 0 4px}.row{display:flex;gap:7px;align-items:center;flex-wrap:wrap}.row>*{min-width:0}.full{width:100%}.muted{color:var(--muted);font-size:12px;line-height:1.5}.works{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;max-height:55vh;overflow:auto;padding-right:3px;margin-top:10px}.work{font-size:12px;text-align:left;padding:8px;min-height:48px;overflow:hidden}.work.selected{border-color:var(--cyan);background:#07516a}.work small{display:block;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.toolbar{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:12px}.toolbar button{min-width:42px}.workspace{display:grid;grid-template-columns:minmax(0,1fr) 210px;gap:12px}.canvas-wrap{min-height:440px;background-color:#172338;background-image:linear-gradient(45deg,#1d2d45 25%,transparent 25%),linear-gradient(-45deg,#1d2d45 25%,transparent 25%),linear-gradient(45deg,transparent 75%,#1d2d45 75%),linear-gradient(-45deg,transparent 75%,#1d2d45 75%);background-size:24px 24px;background-position:0 0,0 12px,12px -12px,-12px 0;display:flex;align-items:center;justify-content:center;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:14px}
+#pixelCanvas{image-rendering:pixelated;image-rendering:crisp-edges;max-width:100%;max-height:70vh;touch-action:none;box-shadow:0 5px 24px #0009;cursor:crosshair}
+.side-tools{display:flex;flex-direction:column;gap:10px}.side-tools .panel{padding:11px}.palette{display:grid;grid-template-columns:repeat(6,1fr);gap:5px}.swatch{aspect-ratio:1;border:2px solid #ffffff55;border-radius:5px;padding:0}.swatch.chosen{outline:2px solid var(--cyan);outline-offset:2px}
+#status{min-height:24px;color:var(--cyan);font-size:12px;margin-top:8px}.stats{display:flex;gap:12px;flex-wrap:wrap;color:var(--muted);font-size:12px;margin:7px 0}
+@media(max-width:900px){main{grid-template-columns:1fr}.workspace{grid-template-columns:1fr}.side-tools{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr))}.works{max-height:300px}}
+@media(max-width:500px){main{padding:9px}.canvas-wrap{min-height:300px;padding:5px}.panel{padding:10px}}
+</style>
+</head>
+<body>
+<header><h1>ULTIMATE PIXEL STUDIO 100</h1><p>100作品管理・自動保存・続きから再開できる本格ドット絵工房</p></header>
+<main>
+<aside class="panel">
+<h2>📚 作品ライブラリ（100作品）</h2>
+<div class="row"><input id="resumeNo" type="number" min="1" max="100" value="1" style="width:90px"><button id="resumeBtn">番号で再開</button></div>
+<p class="muted">「何個目を再開する？」に作品番号を入力。1〜100番から選べるよ。</p>
+<div class="row"><button id="prevBtn">← 前</button><button id="nextBtn">次 →</button><button id="newBtn">新規作品</button></div>
+<div class="works" id="works"></div>
+<hr style="border-color:var(--line);margin:14px 0">
+<label>作品名</label><input id="workName" class="full" maxlength="40" placeholder="作品名">
+<label>作品メモ</label><textarea id="workMemo" class="full" rows="2" style="background:#091426;color:white;border:1px solid #355574;border-radius:7px;padding:8px"></textarea>
+<div class="row" style="margin-top:8px"><button id="renameBtn">名前・メモを保存</button><button id="clearBtn">この作品を初期化</button></div>
+<hr style="border-color:var(--line);margin:14px 0">
+<h2>💾 データ管理</h2>
+<p class="muted">編集内容はこのブラウザ内に自動保存。別PCや別ブラウザに移す場合はバックアップを書き出してね。</p>
+<div class="row"><button id="exportBtn">全100作品を書き出す</button><button id="importBtn">バックアップ読込</button><input id="fileInput" type="file" accept=".json,application/json" hidden></div>
+<button id="pngBtn" class="full" style="margin-top:7px">この作品をPNG保存</button>
+<div id="status" role="status">準備完了</div>
+</aside>
+<section>
+<div class="panel">
+<h2 id="currentTitle">作品 1 / 100</h2>
+<div class="stats"><span id="dimInfo">32 × 32 px</span><span id="saveInfo">自動保存 ON</span><span id="zoomInfo">表示倍率 12×</span></div>
+<div class="toolbar" id="tools">
+<button data-tool="pencil" class="active" title="鉛筆">✏️</button><button data-tool="eraser" title="消しゴム">◻️</button><button data-tool="fill" title="塗りつぶし">🪣</button><button data-tool="eyedrop" title="スポイト">💧</button><button data-tool="line" title="直線">／</button><button data-tool="rect" title="四角形">▭</button><button data-tool="circle" title="円">◯</button><button data-tool="move" title="範囲移動">✥</button>
+<button id="undoBtn">↶ 戻す</button><button id="redoBtn">↷ やり直す</button><button id="gridBtn" class="active">グリッド ON</button>
+</div>
+<div class="workspace">
+<div class="canvas-wrap"><canvas id="pixelCanvas" width="384" height="384"></canvas></div>
+<div class="side-tools">
+<div class="panel"><h2>🎨 色</h2><input type="color" id="color" value="#22ccff" style="width:100%;height:42px;padding:3px"><label>カラーコード</label><input id="hex" class="full" value="#22ccff" maxlength="7"><div class="palette" id="palette" style="margin-top:10px"></div><button id="addColor" class="full" style="margin-top:8px">現在の色をパレットに追加</button></div>
+<div class="panel"><h2>📐 キャンバス</h2><label>横幅（px）</label><input id="width" type="number" min="8" max="256" value="32" class="full"><label>高さ（px）</label><input id="height" type="number" min="8" max="256" value="32" class="full"><button id="resizeBtn" class="full" style="margin-top:8px">サイズ変更</button><label>表示倍率</label><input id="zoom" type="range" min="4" max="24" value="12" class="full"><label><input id="symmetry" type="checkbox"> 左右対称</label><label><input id="mirrorY" type="checkbox"> 上下対称</label></div>
+<div class="panel"><h2>🧰 操作</h2><button id="flipH" class="full">左右反転</button><button id="flipV" class="full" style="margin-top:6px">上下反転</button><button id="rotate" class="full" style="margin-top:6px">90°回転</button><button id="clearCanvas" class="full" style="margin-top:6px">キャンバス全消去</button></div>
+</div>
+</div>
+<p class="muted">マウス・タッチで描画。直線／四角形／円はドラッグで形を決める。Undo/Redoは作品ごとに管理。</p>
+</div>
+</section>
+</main>
+<script>
+(()=>{
+const KEY='ultimate_pixel_studio_100_v1',N=100,DEFAULT=32;
+const $=id=>document.getElementById(id);
+const canvas=$('pixelCanvas'),ctx=canvas.getContext('2d',{alpha:false});
+let current=0,tool='pencil',color='#22ccff',showGrid=true,zoom=12,drawing=false,start=null,before=null,history=[],future=[],moveStart=null;
+const blank=(w=DEFAULT,h=DEFAULT)=>Array.from({length:h},()=>Array(w).fill('#ffffff'));
+const fresh=(i)=>({name:'作品 '+(i+1),memo:'',w:DEFAULT,h:DEFAULT,pixels:blank(),updated:Date.now()});
+let works=Array.from({length:N},(_,i)=>fresh(i));
+function say(t){$('status').textContent=t}
+function save(){try{works[current].updated=Date.now();localStorage.setItem(KEY,JSON.stringify(works));$('saveInfo').textContent='保存済み ✓';renderList()}catch(e){$('saveInfo').textContent='保存エラー';say('保存容量が不足した可能性があります。バックアップを書き出してください。')}}
+function load(){try{const a=JSON.parse(localStorage.getItem(KEY)||'null');if(Array.isArray(a)){works=works.map((w,i)=>validWork(a[i])?a[i]:w)}}catch(e){say('保存データを読み込めませんでした')}} 
+function validWork(w){return w&&Number.isInteger(w.w)&&Number.isInteger(w.h)&&w.w>=8&&w.w<=256&&w.h>=8&&w.h<=256&&Array.isArray(w.pixels)&&w.pixels.length===w.h&&w.pixels.every(r=>Array.isArray(r)&&r.length===w.w)}
+function clone(a){return a.map(r=>r.slice())}
+function pushHistory(){history.push(clone(works[current].pixels));if(history.length>40)history.shift();future=[]}
+function render(){const w=works[current];canvas.width=w.w;canvas.height=w.h;ctx.imageSmoothingEnabled=false;for(let y=0;y<w.h;y++)for(let x=0;x<w.w;x++){ctx.fillStyle=w.pixels[y][x];ctx.fillRect(x,y,1,1)}if(showGrid&&w.w<=128&&w.h<=128){ctx.beginPath();ctx.strokeStyle='rgba(30,50,75,.35)';ctx.lineWidth=.035;for(let x=0;x<=w.w;x++){ctx.moveTo(x,0);ctx.lineTo(x,w.h)}for(let y=0;y<=w.h;y++){ctx.moveTo(0,y);ctx.lineTo(w.w,y)}ctx.stroke()}canvas.style.width=(w.w*zoom)+'px';canvas.style.height=(w.h*zoom)+'px';$('currentTitle').textContent=w.name+'  —  '+(current+1)+' / 100';$('dimInfo').textContent=w.w+' × '+w.h+' px';$('zoomInfo').textContent='表示倍率 '+zoom+'×';$('workName').value=w.name;$('workMemo').value=w.memo;$('width').value=w.w;$('height').value=w.h;$('resumeNo').value=current+1;$('undoBtn').disabled=!history.length;$('redoBtn').disabled=!future.length}
+function renderList(){const box=$('works');box.innerHTML='';works.forEach((w,i)=>{const b=document.createElement('button');b.className='work'+(i===current?' selected':'');b.innerHTML='<b>'+String(i+1).padStart(2,'0')+'. '+escapeHTML(w.name)+'</b><small>'+w.w+'×'+w.h+' px · '+new Date(w.updated||0).toLocaleDateString('ja-JP')+'</small>';b.addEventListener('click',()=>select(i));box.appendChild(b)})}
+function escapeHTML(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function select(i){if(!Number.isInteger(i)||i<0||i>=N)return;save();current=i;history=[];future=[];render();renderList();say('作品 '+(i+1)+' を再開しました')}
+function point(e){const r=canvas.getBoundingClientRect(),w=works[current];return{x:Math.max(0,Math.min(w.w-1,Math.floor((e.clientX-r.left)/r.width*w.w))),y:Math.max(0,Math.min(w.h-1,Math.floor((e.clientY-r.top)/r.height*w.h)))}}
+function setPixel(x,y,c){const p=works[current].pixels,w=works[current].w,h=works[current].h;if(x<0||y<0||x>=w||y>=h)return;p[y][x]=c;if($('symmetry').checked)p[y][w-1-x]=c;if($('mirrorY').checked)p[h-1-y][x]=c;if($('symmetry').checked&&$('mirrorY').checked)p[h-1-y][w-1-x]=c}
+function line(x0,y0,x1,y1,c){let dx=Math.abs(x1-x0),sx=x0<x1?1:-1,dy=-Math.abs(y1-y0),sy=y0<y1?1:-1,err=dx+dy;while(true){setPixel(x0,y0,c);if(x0===x1&&y0===y1)break;let e=2*err;if(e>=dy){err+=dy;x0+=sx}if(e<=dx){err+=dx;y0+=sy}}}
+function shape(a,b,t){const c=tool==='eraser'?'#ffffff':color;if(t==='line')line(a.x,a.y,b.x,b.y,c);else if(t==='rect'){for(let x=Math.min(a.x,b.x);x<=Math.max(a.x,b.x);x++){setPixel(x,a.y,c);setPixel(x,b.y,c)}for(let y=Math.min(a.y,b.y);y<=Math.max(a.y,b.y);y++){setPixel(a.x,y,c);setPixel(b.x,y,c)}}else if(t==='circle'){let rx=Math.abs(b.x-a.x),ry=Math.abs(b.y-a.y),cx=(a.x+b.x)/2,cy=(a.y+b.y)/2;for(let y=Math.min(a.y,b.y);y<=Math.max(a.y,b.y);y++)for(let x=Math.min(a.x,b.x);x<=Math.max(a.x,b.x);x++){const q=((x-cx)/(rx/2||.5))**2+((y-cy)/(ry/2||.5))**2;if(q>=.72&&q<=1.35)setPixel(x,y,c)}}}
+function flood(x,y,target,replacement){const p=works[current].pixels;if(target===replacement)return;const h=p.length,w=p[0].length,stack=[[x,y]];while(stack.length){const [a,b]=stack.pop();if(a<0||b<0||a>=w||b>=h||p[b][a]!==target)continue;p[b][a]=replacement;stack.push([a+1,b],[a-1,b],[a,b+1],[a,b-1])}}
+function drawAt(pt){if(tool==='pencil'||tool==='eraser')setPixel(pt.x,pt.y,tool==='eraser'?'#ffffff':color);else if(tool==='eyedrop'){color=works[current].pixels[pt.y][pt.x];$('color').value=color;$('hex').value=color;updatePalette()}else if(tool==='fill'){const old=works[current].pixels[pt.y][pt.x];flood(pt.x,pt.y,old,color);drawing=false}}
+canvas.addEventListener('pointerdown',e=>{e.preventDefault();canvas.setPointerCapture(e.pointerId);const p=point(e);if(tool==='move'){moveStart=p;before=clone(works[current].pixels);drawing=true;return}if(['line','rect','circle'].includes(tool)){pushHistory();before=clone(works[current].pixels);start=p;drawing=true;return}if(tool==='fill'||tool==='eyedrop'){pushHistory();drawAt(p);render();save();return}pushHistory();drawing=true;drawAt(p);render()});
+canvas.addEventListener('pointermove',e=>{if(!drawing)return;const p=point(e);if(tool==='move'&&moveStart){const dx=p.x-moveStart.x,dy=p.y-moveStart.y,old=before,w=works[current].w,h=works[current].h;works[current].pixels=blank(w,h);for(let y=0;y<h;y++)for(let x=0;x<w;x++){let nx=x+dx,ny=y+dy;if(nx>=0&&ny>=0&&nx<w&&ny<h)works[current].pixels[ny][nx]=old[y][x]}render();return}if(['line','rect','circle'].includes(tool)){works[current].pixels=clone(before);shape(start,p,tool);render()}else{drawAt(p);render()}});
+function endDraw(){if(!drawing)return;drawing=false;moveStart=null;save();render()}
+canvas.addEventListener('pointerup',endDraw);canvas.addEventListener('pointercancel',endDraw);canvas.addEventListener('contextmenu',e=>e.preventDefault());
+function chooseTool(t){tool=t;document.querySelectorAll('[data-tool]').forEach(b=>b.classList.toggle('active',b.dataset.tool===t))}
+$('tools').addEventListener('click',e=>{const b=e.target.closest('[data-tool]');if(b)chooseTool(b.dataset.tool)});
+function undo(){if(!history.length)return;future.push(clone(works[current].pixels));works[current].pixels=history.pop();render();save()}
+function redo(){if(!future.length)return;history.push(clone(works[current].pixels));works[current].pixels=future.pop();render();save()}
+$('undoBtn').onclick=undo;$('redoBtn').onclick=redo;
+$('resumeBtn').onclick=()=>select(Number($('resumeNo').value)-1);$('prevBtn').onclick=()=>select(Math.max(0,current-1));$('nextBtn').onclick=()=>select(Math.min(99,current+1));
+$('newBtn').onclick=()=>{let i=works.findIndex(w=>w.name.startsWith('作品 ')&&w.pixels.flat().every(c=>c==='#ffffff'));if(i<0){say('空の作品枠がありません。既存作品を選んでください');return}select(i);works[i]=fresh(i);render();save();say('空き枠を新しい作品にしました')};
+$('renameBtn').onclick=()=>{works[current].name=$('workName').value.trim()||'作品 '+(current+1);works[current].memo=$('workMemo').value;save();render();say('作品名とメモを保存しました')};
+$('clearBtn').onclick=()=>{if(!confirm('この作品の絵を初期化する？'))return;pushHistory();works[current].pixels=blank(works[current].w,works[current].h);render();save()};
+$('clearCanvas').onclick=()=>{if(!confirm('キャンバス全体を白で消去する？'))return;pushHistory();works[current].pixels=blank(works[current].w,works[current].h);render();save()};
+$('gridBtn').onclick=()=>{showGrid=!showGrid;$('gridBtn').classList.toggle('active',showGrid);$('gridBtn').textContent='グリッド '+(showGrid?'ON':'OFF');render()};
+$('zoom').oninput=e=>{zoom=Number(e.target.value);render()};
+$('resizeBtn').onclick=()=>{const w=Math.max(8,Math.min(256,Number($('width').value)||32)),h=Math.max(8,Math.min(256,Number($('height').value)||32));if(!confirm('キャンバスを '+w+' × '+h+' px に変更する？ はみ出した部分は切り取られます。'))return;pushHistory();const old=works[current].pixels,p=blank(w,h);for(let y=0;y<Math.min(h,old.length);y++)for(let x=0;x<Math.min(w,old[0].length);x++)p[y][x]=old[y][x];works[current].w=w;works[current].h=h;works[current].pixels=p;render();save()};
+$('color').oninput=e=>{color=e.target.value;$('hex').value=color;updatePalette()};$('hex').onchange=e=>{if(/^#[0-9a-f]{6}$/i.test(e.target.value)){color=e.target.value.toLowerCase();$('color').value=color;updatePalette()}else e.target.value=color};
+let palette=['#22ccff','#ff3864','#ffe14a','#5ee68a','#b56cff','#ffffff','#000000','#ff9b42','#ffb9d0','#8b5a2b','#7b8794','#2445a8'];
+function updatePalette(){const p=$('palette');p.innerHTML='';palette.forEach(c=>{const b=document.createElement('button');b.className='swatch'+(c===color?' chosen':'');b.style.background=c;b.title=c;b.onclick=()=>{color=c;$('color').value=c;$('hex').value=c;updatePalette()};p.appendChild(b)})}
+$('addColor').onclick=()=>{if(!palette.includes(color))palette.push(color);updatePalette()};
+function transform(fn,nw,nh){pushHistory();const old=works[current].pixels,ow=works[current].w,oh=works[current].h,p=blank(nw,nh);for(let y=0;y<oh;y++)for(let x=0;x<ow;x++){const q=fn(x,y,ow,oh);p[q.y][q.x]=old[y][x]}works[current].w=nw;works[current].h=nh;works[current].pixels=p;render();save()}
+$('flipH').onclick=()=>transform((x,y,w,h)=>({x:w-1-x,y}),works[current].w,works[current].h);
+$('flipV').onclick=()=>transform((x,y,w,h)=>({x,y:h-1-y}),works[current].w,works[current].h);
+$('rotate').onclick=()=>transform((x,y,w,h)=>({x:h-1-y,y:x}),works[current].h,works[current].w);
+$('pngBtn').onclick=()=>{const w=works[current],c=document.createElement('canvas');c.width=w.w;c.height=w.h;const g=c.getContext('2d');w.pixels.forEach((r,y)=>r.forEach((v,x)=>{g.fillStyle=v;g.fillRect(x,y,1,1)}));const a=document.createElement('a');a.download='pixel-art-'+(current+1)+'.png';a.href=c.toDataURL('image/png');a.click();say('PNGを書き出しました')};
+$('exportBtn').onclick=()=>{const blob=new Blob([JSON.stringify({format:'UPX100',version:1,works},null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='pixel-studio-100-backup.json';a.click();URL.revokeObjectURL(a.href);say('全100作品のバックアップを書き出しました')};
+$('importBtn').onclick=()=>$('fileInput').click();
+$('fileInput').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const d=JSON.parse(await f.text()),arr=Array.isArray(d)?d:d.works;if(!Array.isArray(arr)||!confirm('バックアップを読み込む？ 現在の100作品は置き換わります。'))return;works=Array.from({length:N},(_,i)=>validWork(arr[i])?arr[i]:fresh(i));current=0;history=[];future=[];save();render();renderList();say('バックアップを読み込みました')}catch(err){say('バックアップファイルを読み込めませんでした')}e.target.value=''};
+load();render();renderList();updatePalette();say('自動保存が有効です。作品を選んで描き始めよう！');
+window.addEventListener('beforeunload',save);
+})();
+</script>
+</body>
+</html>
