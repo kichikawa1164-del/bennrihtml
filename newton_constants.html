@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>NEWTON CONSTANT LAB</title>
+<style>
+:root{color-scheme:dark;--cyan:#00eaff;--blue:#168bff}*{box-sizing:border-box}body{margin:0;padding:22px 14px 50px;background:radial-gradient(ellipse at top,#10304d,#070d19 65%);color:#f4fbff;font-family:Segoe UI,sans-serif}main{max-width:900px;margin:auto}header{text-align:center;margin:30px 0}h1{font-size:clamp(28px,6vw,48px);color:var(--cyan);text-shadow:0 0 14px #00cfff,0 0 30px #087bff}.sub{color:#a8bfd5}.panel{background:#101d31;border:1px solid #087eaa;border-radius:16px;padding:20px;margin:18px 0;box-shadow:0 0 18px #003d66}button{border:1px solid var(--cyan);background:#063452;color:white;border-radius:10px;padding:12px 20px;font-size:16px;cursor:pointer;margin:7px 7px 7px 0}button:hover{background:#07517a;box-shadow:0 0 14px #00bfff}button:disabled{opacity:.5;cursor:wait}input{background:#071321;color:white;border:1px solid #168bff;border-radius:9px;padding:12px;font-size:17px;width:140px}label{display:block;color:var(--cyan);margin-bottom:8px}#result{font-family:Consolas,monospace;color:#baf8ff;line-height:1.8;overflow-wrap:anywhere;max-height:280px;overflow:auto}#status{color:var(--cyan);min-height:25px}.small{color:#a8bfd5;font-size:13px;line-height:1.7}.tablewrap{overflow:auto}table{width:100%;border-collapse:collapse;font:13px Consolas,monospace}td,th{text-align:left;padding:9px;border-bottom:1px solid #23415c;overflow-wrap:anywhere}th{color:var(--cyan)}.back{display:inline-block;color:var(--cyan);text-decoration:none;border:1px solid #087eaa;border-radius:9px;padding:10px 15px;margin-top:18px}.formula{font-family:Cambria,serif;font-size:18px;color:#d6f8ff}
+</style></head><body><main>
+<header><h1>NEWTON CONSTANT LAB</h1><div class="sub">ニュートン法で π と黄金比 φ を高精度計算</div></header>
+<section class="panel">
+<label for="digits">小数点以下の桁数（1〜500）</label><input id="digits" type="number" min="1" max="500" value="100">
+<div><button id="pi">π を計算</button><button id="phi">黄金比 φ を計算</button><button id="copy">結果をコピー</button></div>
+<div id="status">計算する定数を選んでね。</div>
+<p class="small">固定小数点のBigInt演算を使用。内部では指定桁数より多いガード桁を計算します。</p>
+</section>
+<section class="panel"><h2 id="resultTitle">計算結果</h2><div id="result">まだ計算していません。</div></section>
+<section class="panel"><h2>ニュートン法の反復履歴</h2><div class="tablewrap"><table><thead><tr><th>n</th><th>xₙ（先頭部分）</th><th>更新量の絶対値</th></tr></thead><tbody id="history"><tr><td colspan="3">計算後に表示されます。</td></tr></tbody></table></div></section>
+<section class="panel"><h2>使用する方程式と反復式</h2>
+<p><b>円周率 π</b></p><p class="formula">f(x) = sin(x) = 0　　xₙ₊₁ = xₙ − tan(xₙ)</p><p class="small">初期値 x₀ = 3。sin と cos はテイラー級数をBigIntで評価します。</p>
+<p><b>黄金比 φ</b></p><p class="formula">f(x) = x² − x − 1 = 0</p><p class="formula">xₙ₊₁ = xₙ − (xₙ² − xₙ − 1)/(2xₙ − 1)</p><p class="small">初期値 x₀ = 2。</p>
+</section>
+<a class="back" href="./index.html">← TOOL HUBに戻る</a>
+</main><script>
+const $=id=>document.getElementById(id);let last="";
+function mul(a,b,S){return a*b/S}
+function divFixed(a,b,S){if(b===0n)throw Error("ゼロ除算");return a*S/b}
+function fmt(v,S,d){let neg=v<0n;if(neg)v=-v;let w=v/S;let f=(v%S).toString().padStart(S.toString().length-1,"0").slice(0,d);return(neg?"-":"")+w+"."+f.padEnd(d,"0")}
+function short(v,S){return fmt(v,S,Math.min(22,S.toString().length-1))}
+function sinCos(x,S){
+ const x2=mul(x,x,S);let st=x,ss=x,ct=S,cs=S;
+ for(let k=1;k<1000;k++){
+  st=-(mul(mul(st,x2,S),1n,S)/BigInt((2*k)*(2*k+1)));
+  ct=-(mul(mul(ct,x2,S),1n,S)/BigInt((2*k-1)*(2*k)));
+  if(st===0n&&ct===0n)break;ss+=st;cs+=ct;
+ }
+ return [ss,cs];
+}
+function runPi(d,S){
+ let x=3n*S,rows=[];
+ for(let n=0;n<12;n++){
+  const [sn,cs]=sinCos(x,S);const next=x-divFixed(sn,cs,S);const delta=next>x?next-x:x-next;
+  rows.push({n,x,delta});x=next;if(delta<=1n)break;
+ }
+ return{x,rows};
+}
+function runPhi(d,S){
+ let x=2n*S,rows=[];
+ for(let n=0;n<12;n++){
+  const f=mul(x,x,S)-x-S;const fp=2n*x-S;const next=x-divFixed(f,fp,S);const delta=next>x?next-x:x-next;
+  rows.push({n,x,delta});x=next;if(delta<=1n)break;
+ }
+ return{x,rows};
+}
+function start(kind){
+ const d=Number($("digits").value);if(!Number.isInteger(d)||d<1||d>500){$("status").textContent="1〜500の整数を入力してね。";return}
+ $("pi").disabled=$("phi").disabled=true;$("status").textContent="BigIntで計算中…";
+ setTimeout(()=>{try{
+  const S=10n**BigInt(d+16);const out=kind==="pi"?runPi(d,S):runPhi(d,S);
+  last=fmt(out.x,S,d);$("resultTitle").textContent=kind==="pi"?"円周率 π":"黄金比 φ";
+  $("result").textContent=last;
+  $("history").innerHTML=out.rows.map(r=>"<tr><td>"+r.n+"</td><td>"+short(r.x,S)+"</td><td>"+r.delta.toString()+"</td></tr>").join("");
+  $("status").textContent="計算完了！ 反復回数："+out.rows.length+"回";
+ }catch(e){$("status").textContent="計算エラー："+e.message}
+ $("pi").disabled=$("phi").disabled=false;
+ },30);
+}
+$("pi").onclick=()=>start("pi");$("phi").onclick=()=>start("phi");
+$("copy").onclick=async()=>{if(!last){$("status").textContent="先に計算してね。";return}try{await navigator.clipboard.writeText(last);$("status").textContent="コピーしました！"}catch(e){$("status").textContent="コピーできませんでした。結果を選択してコピーしてね。"}};
+</script></body></html>
