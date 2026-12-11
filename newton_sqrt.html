@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#050916">
+<title>NEWTON SQUARE ROOT ENGINE</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:25px;background:#050916;color:#eafaff;font-family:Arial,"Meiryo",sans-serif}
+.container{max-width:950px;margin:auto}
+.hub-back{position:fixed;top:14px;left:14px;z-index:9999;display:inline-flex;align-items:center;padding:10px 15px;border:1px solid #00cfff;border-radius:9px;background:rgba(5,15,30,.94);color:#00eaff;font-weight:600;font-size:14px;text-decoration:none;box-shadow:0 0 12px #00bfff55;transition:.2s}
+.hub-back:hover{background:#00cfff;color:#00101c;box-shadow:0 0 18px #00eaff;transform:translateY(-2px)}
+h1{color:#00eaff;text-align:center;text-shadow:0 0 15px #00cfff;font-size:clamp(23px,5vw,36px);margin-top:55px}
+.subtitle{text-align:center;color:#8caec5}
+.panel{background:#0b1729;border:1px solid #087caa;border-radius:14px;padding:20px;margin:18px 0;box-shadow:0 0 18px #00aaff18}
+label{display:block;margin:12px 0 7px;color:#8eeaff}
+input{width:100%;padding:13px;background:#030b17;color:#00f0ff;border:1px solid #087caa;border-radius:8px;font-size:17px;outline:none}
+input:focus{box-shadow:0 0 12px #00cfff}
+button{border:0;border-radius:8px;padding:13px 20px;background:#00cfff;color:#00101c;font-weight:bold;font-size:15px;cursor:pointer;margin:12px 8px 0 0}
+button:hover{background:#83f4ff}
+.secondary{background:#17435c;color:white}
+.result{color:#00ffbd;font-size:18px;overflow-wrap:anywhere;line-height:1.8;white-space:normal}
+.small{color:#91afc5;font-size:13px;line-height:1.7}
+.stats{display:flex;gap:12px;flex-wrap:wrap}
+.stat{flex:1;min-width:120px;background:#071222;border:1px solid #16435d;border-radius:9px;padding:12px}
+.stat strong{display:block;color:#00eaff;font-size:22px;margin-top:5px}
+table{width:100%;border-collapse:collapse;margin-top:12px}
+th,td{padding:10px;border-bottom:1px solid #173b54;text-align:left;vertical-align:top;overflow-wrap:anywhere}
+th{color:#00eaff}
+td{font-family:monospace;font-size:13px}
+.table-wrap{overflow-x:auto}
+.error{color:#ff7373}
+.formula{color:#00ffbd;font-size:19px;overflow-wrap:anywhere}
+@media(max-width:600px){body{padding:14px}.hub-back{top:8px;left:8px;padding:8px 11px;font-size:12px}.panel{padding:15px}h1{margin-top:58px}}
+</style>
+</head>
+<body>
+<a class="hub-back" href="./index.html" aria-label="TOOL HUBに戻る">← TOOL HUBに戻る</a>
+<div class="container">
+<h1>NEWTON SQUARE ROOT ENGINE</h1>
+<p class="subtitle">ニュートン法による高精度平方根計算</p>
+<div class="panel">
+ <label for="number">平方根を求める数 a（0以上）</label>
+ <input id="number" value="2" inputmode="decimal" placeholder="例: 2 / 123.456">
+ <label for="digits">小数点以下の桁数（1～500）</label>
+ <input id="digits" type="number" min="1" max="500" value="50">
+ <button id="calculate">平方根を計算する</button>
+ <button class="secondary" id="example">√2の例に戻す</button>
+ <p id="error" class="error" role="alert"></p>
+</div>
+<div class="panel">
+ <h2>計算結果</h2>
+ <div class="stats">
+  <div class="stat"><span class="small">反復回数</span><strong id="count">-</strong></div>
+  <div class="stat"><span class="small">指定桁数</span><strong id="precision">-</strong></div>
+  <div class="stat"><span class="small">計算方式</span><strong style="font-size:16px">BigInt</strong></div>
+ </div>
+ <p class="small">平方根の近似値（指定桁で切り捨て）</p>
+ <div class="result" id="result">ここに結果が表示されます。</div>
+ <button class="secondary" id="copy">結果をコピー</button>
+ <span id="copyStatus" class="small" aria-live="polite"></span>
+</div>
+<div class="panel">
+ <h2>ニュートン法の反復過程</h2>
+ <p class="small">x(n+1) = (x(n) + a / x(n)) / 2</p>
+ <div class="table-wrap">
+ <table><thead><tr><th>反復 n</th><th>近似値 x(n)</th></tr></thead>
+ <tbody id="history"><tr><td colspan="2">計算すると表示されます。</td></tr></tbody></table>
+ </div>
+</div>
+<div class="panel">
+ <h2>計算の仕組み</h2>
+ <p>f(x) = x² − a と置くと、f'(x) = 2x。</p>
+ <p class="formula">x(n+1) = x(n) − f(x(n))/f'(x(n))</p>
+ <p class="formula">x(n+1) = (x(n) + a/x(n)) / 2</p>
+ <p class="small">内部では10のべき乗でスケーリングした整数に対してBigIntの整数平方根反復を行います。通常のNumber型の有効桁数に制限されず、指定した小数桁まで計算できます。表示値は指定桁で切り捨てです。</p>
+</div>
+</div>
+<script>
+"use strict";
+let lastResult = "";
+function integerSqrt(n) {
+ if (n === 0n) return {root:0n,steps:[0n]};
+ let x = 10n ** BigInt(Math.ceil(n.toString().length / 2));
+ const steps = [x];
+ while (true) {
+  const next = (x + n / x) / 2n;
+  if (next >= x) break;
+  x = next;
+  steps.push(x);
+ }
+ return {root:x,steps};
+}
+function formatScaled(value,digits) {
+ const s=value.toString().padStart(digits+1,"0");
+ return s.slice(0,-digits)+"."+s.slice(-digits);
+}
+function calculate() {
+ const error=document.getElementById("error");
+ error.textContent="";
+ document.getElementById("copyStatus").textContent="";
+ const raw=document.getElementById("number").value.trim();
+ const digits=Number(document.getElementById("digits").value);
+ if (!/^\d+(\.\d+)?$/.test(raw)) {
+  error.textContent="0以上の整数または小数を入力してください（指数表記・負数は不可）。";
+  return;
+ }
+ if (!Number.isInteger(digits)||digits<1||digits>500) {
+  error.textContent="桁数は1～500で指定してください。";
+  return;
+ }
+ try {
+  const parts=raw.split(".");
+  const decimalPlaces=parts[1]?.length||0;
+  const coefficient=BigInt(parts.join(""));
+  const exponent=2*digits-decimalPlaces;
+  const scaledNumber=exponent>=0
+   ? coefficient*10n**BigInt(exponent)
+   : coefficient/10n**BigInt(-exponent);
+  const calculation=integerSqrt(scaledNumber);
+  lastResult=formatScaled(calculation.root,digits);
+  document.getElementById("result").textContent=lastResult;
+  document.getElementById("count").textContent=calculation.steps.length-1;
+  document.getElementById("precision").textContent=digits+"桁";
+  const history=document.getElementById("history");
+  history.replaceChildren();
+  calculation.steps.forEach((v,i)=>{
+   const tr=document.createElement("tr");
+   const a=document.createElement("td");
+   const b=document.createElement("td");
+   a.textContent=i;
+   b.textContent=formatScaled(v,digits);
+   tr.append(a,b);
+   history.appendChild(tr);
+  });
+ } catch(e) {
+  error.textContent="計算中にエラーが発生しました。入力値や桁数を確認してください。";
+ }
+}
+document.getElementById("calculate").addEventListener("click",calculate);
+document.getElementById("example").addEventListener("click",()=>{
+ document.getElementById("number").value="2";
+ document.getElementById("digits").value="50";
+ calculate();
+});
+document.getElementById("copy").addEventListener("click",async()=>{
+ if(!lastResult)return;
+ try {
+  await navigator.clipboard.writeText(lastResult);
+  document.getElementById("copyStatus").textContent="コピーしました！";
+ } catch(e) {
+  document.getElementById("copyStatus").textContent="コピーできませんでした。";
+ }
+});
+calculate();
+</script>
+</body>
+</html>
