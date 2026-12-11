@@ -44,7 +44,7 @@ function runPhi(d,S){
  let x=2n*S,rows=[];
  for(let n=0;n<12;n++){
   const f=mul(x,x,S)-x-S;const fp=2n*x-S;const next=x-divFixed(f,fp,S);const delta=next>x?next-x:x-next;
-  rows.push({n,x,delta});x=next;if(delta<=1n)break;
+  rows.push({n,x,delta});x=next;if(delta<=4n)break;
  }
  return{x,rows};
 }
