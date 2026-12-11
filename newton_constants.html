@@ -26,8 +26,8 @@ function short(v,S){return fmt(v,S,Math.min(22,S.toString().length-1))}
 function sinCos(x,S){
  const x2=mul(x,x,S);let st=x,ss=x,ct=S,cs=S;
  for(let k=1;k<1000;k++){
-  st=-(mul(mul(st,x2,S),1n,S)/BigInt((2*k)*(2*k+1)));
-  ct=-(mul(mul(ct,x2,S),1n,S)/BigInt((2*k-1)*(2*k)));
+  st=-(st*x2)/(S*BigInt((2*k)*(2*k+1)));
+  ct=-(ct*x2)/(S*BigInt((2*k-1)*(2*k)));
   if(st===0n&&ct===0n)break;ss+=st;cs+=ct;
  }
  return [ss,cs];
@@ -36,7 +36,7 @@ function runPi(d,S){
  let x=3n*S,rows=[];
  for(let n=0;n<12;n++){
   const [sn,cs]=sinCos(x,S);const next=x-divFixed(sn,cs,S);const delta=next>x?next-x:x-next;
-  rows.push({n,x,delta});x=next;if(delta<=1n)break;
+  rows.push({n,x,delta});x=next;if(delta<=4n)break;
  }
  return{x,rows};
 }
