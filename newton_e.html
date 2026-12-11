@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NEWTON E ENGINE</title>
+<style>
+:root{color-scheme:dark;--bg:#070d19;--panel:#101d31;--cyan:#00eaff;--blue:#168bff;--muted:#a8bfd5}
+*{box-sizing:border-box}
+body{margin:0;padding:24px 14px 50px;background:radial-gradient(ellipse at top,#102d4b 0%,var(--bg) 60%);color:#f4fbff;font-family:Segoe UI,sans-serif}
+main{max-width:900px;margin:auto}
+header{text-align:center;margin:30px 0}
+h1{font-size:clamp(28px,6vw,48px);color:var(--cyan);text-shadow:0 0 12px #00cfff,0 0 30px #087bff;margin-bottom:8px}
+.subtitle{color:var(--muted)}
+.panel{background:#101d31eF;border:1px solid #087eaa;border-radius:16px;padding:20px;margin:18px 0;box-shadow:0 0 18px #003d66}
+label{display:block;color:var(--cyan);margin-bottom:8px}
+input{width:100%;max-width:260px;background:#071321;color:white;border:1px solid #168bff;border-radius:9px;padding:12px;font-size:17px}
+button{border:1px solid var(--cyan);background:#063452;color:white;border-radius:10px;padding:12px 20px;font-size:16px;cursor:pointer;margin:8px 8px 8px 0}
+button:hover{background:#07517a;box-shadow:0 0 14px #00bfff}
+#result{overflow-wrap:anywhere;line-height:1.8;font-family:Consolas,monospace;color:#baf8ff;font-size:16px;max-height:260px;overflow:auto}
+.small{color:var(--muted);font-size:13px;line-height:1.7}
+#status{color:var(--cyan);min-height:24px}
+table{width:100%;border-collapse:collapse;font-family:Consolas,monospace;font-size:13px}
+th,td{padding:9px;border-bottom:1px solid #23415c;text-align:left;overflow-wrap:anywhere}
+th{color:var(--cyan)}
+.table-wrap{overflow-x:auto}
+.back{display:inline-block;color:var(--cyan);text-decoration:none;border:1px solid #087eaa;border-radius:9px;padding:10px 15px;margin-top:18px}
+.back:hover{box-shadow:0 0 12px #00bfff}
+</style>
+</head>
+<body><main>
+<header><h1>NEWTON E ENGINE</h1><div class="subtitle">ニュートン法によるネイピア数 e の高精度計算</div></header>
+<section class="panel">
+<label for="digits">計算する小数点以下の桁数（1〜1000）</label>
+<input id="digits" type="number" min="1" max="1000" value="100">
+<div><button id="calc">e を計算する</button><button id="copy">結果をコピー</button></div>
+<div id="status">準備完了</div>
+<p class="small">方程式 ln(x) − 1 = 0 にニュートン法を適用します。内部計算は BigInt の固定小数点演算で行います。</p>
+</section>
+<section class="panel"><h2>計算結果</h2><div id="result">まだ計算していません。</div></section>
+<section class="panel"><h2>反復履歴</h2><div class="table-wrap"><table><thead><tr><th>n</th><th>xₙ（先頭部分）</th><th>差の目安</th></tr></thead><tbody id="history"><tr><td colspan="3">計算すると表示されます。</td></tr></tbody></table></div></section>
+<section class="panel">
+<h2>使用する式</h2>
+<p>f(x) = ln(x) − 1</p>
+<p>xₙ₊₁ = xₙ − f(xₙ) / f′(xₙ)</p>
+<p><b>xₙ₊₁ = xₙ(2 − ln(xₙ))</b></p>
+<p class="small">ln(x) は z = (x−1)/(x+1) と ln(x) = 2(z + z³/3 + z⁵/5 + …) を使って BigInt で評価します。表示桁数より多いガード桁を内部に確保します。</p>
+</section>
+<a class="back" href="./index.html">← TOOL HUBに戻る</a>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+let lastResult="";
+function mul(a,b,S){return a*b/S;}
+function fixedLn(x,S){
+  const z=(x-S)*S/(x+S);
+  const z2=mul(z,z,S);
+  let power=z, sum=0n, odd=1n;
+  while(power!==0n){
+    const term=power/odd;
+    if(term===0n)break;
+    sum+=term;
+    power=mul(power,z2,S);
+    odd+=2n;
+  }
+  return 2n*sum;
+}
+function formatFixed(v,scale,digits){
+  const neg=v<0n; if(neg)v=-v;
+  const whole=v/scale;
+  const fraction=(v%scale).toString().padStart(scale.toString().length-1,"0").slice(0,digits);
+  return (neg?"-":"")+whole.toString()+"."+fraction.padEnd(digits,"0");
+}
+function shortFixed(v,scale){
+  return formatFixed(v,scale,Math.min(24,scale.toString().length-1));
+}
+function calculate(){
+  const digits=Number($("digits").value);
+  if(!Number.isInteger(digits)||digits<1||digits>1000){$("status").textContent="1〜1000の整数を入力してください。";return;}
+  $("calc").disabled=true;
+  $("status").textContent="BigIntで計算中…";
+  setTimeout(()=>{
+    try{
+      const guard=18, total=digits+guard;
+      const S=10n**BigInt(total);
+      let x=3n*S;
+      const rows=[];
+      for(let n=0;n<20;n++){
+        const ln=fixedLn(x,S);
+        const next=mul(x,2n*S-ln,S);
+        const delta=next>x?next-x:x-next;
+        rows.push({n,x,delta});
+        if(next===x){x=next;break;}
+        x=next;
+        if(delta<=1n)break;
+      }
+      const answer=formatFixed(x,S,digits);
+      lastResult=answer;
+      $("result").textContent=answer;
+      $("history").innerHTML=rows.map(r=>'<tr><td>'+r.n+'</td><td>'+shortFixed(r.x,S)+'</td><td>'+r.delta.toString()+'（内部最小単位）</td></tr>').join("");
+      $("status").textContent="計算完了！ 反復回数："+rows.length+" 回";
+    }catch(e){$("status").textContent="計算エラー："+e.message;}
+    $("calc").disabled=false;
+  },30);
+}
+$("calc").addEventListener("click",calculate);
+$("copy").addEventListener("click",async()=>{
+  if(!lastResult){$("status").textContent="先に計算してください。";return;}
+  try{await navigator.clipboard.writeText(lastResult);$("status").textContent="結果をコピーしました！";}
+  catch(e){$("status").textContent="コピーできませんでした。結果を選択してコピーしてください。";}
+});
+</script>
+</body></html>
