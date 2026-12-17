@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#080d18">
+<title>ロジスティック写像・カオス計算機</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:20px;background:radial-gradient(ellipse at top,#12314c,#080d18 65%);color:#fff;font-family:"Segoe UI",sans-serif}
+main{max-width:1100px;margin:auto}
+h1{text-align:center;color:#00eaff;text-shadow:0 0 14px #008cff}
+.sub{text-align:center;color:#a9c7dc}
+.panel{background:#101b2d;border:1px solid #087eaa;border-radius:15px;padding:18px;margin:18px 0;box-shadow:0 0 14px #003c65}
+.controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px}
+label{display:block;color:#a9c7dc;font-size:14px}
+input{width:100%;margin-top:7px;padding:11px;border-radius:8px;border:1px solid #087eaa;background:#071321;color:#fff;font-size:16px}
+button,.back{padding:11px 17px;margin:5px;border:1px solid #00cfff;border-radius:9px;background:#12334d;color:#fff;cursor:pointer;font-size:15px;text-decoration:none;display:inline-block}
+button:hover,.back:hover{background:#075477}
+.primary{background:#006b91}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.stat{background:#091726;padding:13px;border-radius:10px;border:1px solid #16445e}
+.stat small{display:block;color:#9ab6ca}.stat strong{font-size:20px;color:#00eaff;overflow-wrap:anywhere}
+canvas{width:100%;height:auto;background:#06111e;border:1px solid #1b5875;border-radius:9px;display:block}
+h2{color:#00eaff;font-size:20px}
+.note{color:#a9c7dc;line-height:1.7}
+#sequence{max-height:260px;overflow:auto;white-space:pre-wrap;word-break:break-all;background:#071321;padding:12px;border-radius:8px;color:#bcefff;font-family:Consolas,monospace}
+table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:7px;border-bottom:1px solid #24445a;text-align:right}th{color:#00eaff}
+@media(max-width:550px){body{padding:12px}.panel{padding:13px}}
+</style>
+</head>
+<body>
+<main>
+<a class="back" href="index.html">← TOOL HUBに戻る</a>
+<h1>🌀 ロジスティック写像・カオス計算機</h1>
+<p class="sub">反復計算・時系列グラフ・分岐図・リアプノフ指数</p>
+<section class="panel">
+<h2>パラメータ設定</h2>
+<div class="controls">
+<label>パラメータ r（0～4）<input id="r" type="number" min="0" max="4" step="0.001" value="3.8"></label>
+<label>初期値 x₀（0～1）<input id="x0" type="number" min="0" max="1" step="any" value="0.2"></label>
+<label>反復回数<input id="n" type="number" min="1" max="10000" step="1" value="100"></label>
+</div>
+<button class="primary" id="calc">計算する</button>
+<button id="reset">初期値に戻す</button>
+<p class="note">漸化式：xₙ₊₁ = r xₙ (1 − xₙ)。r は 0～4、初期値 x₀ は 0～1 の範囲で計算するよ。</p>
+<div class="stats">
+<div class="stat"><small>最終値 xₙ</small><strong id="last">-</strong></div>
+<div class="stat"><small>リアプノフ指数（数値推定）</small><strong id="lyap">-</strong></div>
+<div class="stat"><small>状態の目安</small><strong id="state">-</strong></div>
+<div class="stat"><small>計算した反復回数</small><strong id="count">-</strong></div>
+</div>
+</section>
+<section class="panel">
+<h2>反復の時系列グラフ</h2>
+<canvas id="series" width="1000" height="360"></canvas>
+<p class="note">横軸：反復回数 n ／ 縦軸：xₙ</p>
+</section>
+<section class="panel">
+<h2>ロジスティック写像の分岐図</h2>
+<canvas id="bif" width="1000" height="520"></canvas>
+<p class="note">r を 2.5～4.0 まで変化させ、過渡状態を捨てた後の値を点で描画する図。周期倍分岐やカオス領域を観察できるよ。</p>
+</section>
+<section class="panel">
+<h2>数値一覧</h2>
+<div id="sequence">「計算する」を押すと数値が表示されます。</div>
+</section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+function drawAxes(ctx,w,h,xLabel,yLabel){
+ctx.clearRect(0,0,w,h);ctx.fillStyle="#06111e";ctx.fillRect(0,0,w,h);
+ctx.strokeStyle="#24445a";ctx.lineWidth=1;
+for(let i=0;i<=10;i++){let x=55+(w-80)*i/10;ctx.beginPath();ctx.moveTo(x,15);ctx.lineTo(x,h-38);ctx.stroke()}
+for(let i=0;i<=5;i++){let y=15+(h-53)*i/5;ctx.beginPath();ctx.moveTo(55,y);ctx.lineTo(w-25,y);ctx.stroke()}
+ctx.fillStyle="#a9c7dc";ctx.font="13px sans-serif";ctx.textAlign="center";
+for(let i=0;i<=10;i++){let x=55+(w-80)*i/10;ctx.fillText((i/10).toFixed(1),x,h-17)}
+ctx.textAlign="right";for(let i=0;i<=5;i++){let y=15+(h-53)*i/5;ctx.fillText((1-i/5).toFixed(1),48,y+4)}
+ctx.textAlign="center";ctx.fillText(xLabel,w/2,h-2);
+}
+function calculate(){
+const r=Number($("r").value),x0=Number($("x0").value),n=Number($("n").value);
+if(!Number.isFinite(r)||r<0||r>4||!Number.isFinite(x0)||x0<0||x0>1||!Number.isInteger(n)||n<1||n>10000){alert("rは0～4、x₀は0～1、反復回数は1～10000の整数にしてね。");return}
+let x=x0,values=[x],sum=0,terms=0;
+for(let i=0;i<n;i++){
+const derivative=Math.abs(r*(1-2*x));
+if(i>=Math.min(100,Math.floor(n/5))){sum+=Math.log(Math.max(derivative,1e-300));terms++}
+x=r*x*(1-x);
+if(!Number.isFinite(x)){alert("数値計算が不安定になりました。");return}
+values.push(x);
+}
+const lambda=terms?sum/terms:NaN;
+$("last").textContent=x.toPrecision(12);
+$("lyap").textContent=Number.isFinite(lambda)?lambda.toFixed(6):"算出不可";
+$("state").textContent=!Number.isFinite(lambda)?"データ不足":lambda>0.01?"カオス的（推定）":lambda< -0.01?"安定・非カオス的（推定）":"境界付近・周期的な可能性";
+$("count").textContent=n.toLocaleString()+" 回";
+$("sequence").textContent=values.map((v,i)=>"x"+i+" = "+v.toPrecision(15)).join("\n");
+drawSeries(values);
+}
+function drawSeries(values){
+const c=$("series"),ctx=c.getContext("2d"),w=c.width,h=c.height;drawAxes(ctx,w,h,"反復回数（正規化）","xₙ");
+ctx.strokeStyle="#00eaff";ctx.lineWidth=2;ctx.beginPath();
+values.forEach((v,i)=>{const px=55+(w-80)*i/(values.length-1||1),py=15+(h-53)*(1-v);if(i===0)ctx.moveTo(px,py);else ctx.lineTo(px,py)});ctx.stroke();
+}
+function drawBifurcation(){
+const c=$("bif"),ctx=c.getContext("2d"),w=c.width,h=c.height;drawAxes(ctx,w,h,"パラメータ r（2.5～4.0）","x");
+const left=55,right=w-25,top=15,bottom=h-38;
+ctx.fillStyle="#00eaff";
+for(let j=0;j<850;j++){
+const r=2.5+1.5*j/849;let x=.5;
+for(let i=0;i<700;i++)x=r*x*(1-x);
+for(let i=0;i<160;i++){x=r*x*(1-x);const px=left+(right-left)*(r-2.5)/1.5,py=top+(bottom-top)*(1-x);ctx.fillRect(px,py,1.4,1.4)}
+}
+ctx.fillStyle="#a9c7dc";ctx.textAlign="center";ctx.fillText("分岐図：各 r に対する反復後の x",w/2,h-2);
+}
+$("calc").addEventListener("click",calculate);
+$("reset").addEventListener("click",()=>{$("r").value="3.8";$("x0").value="0.2";$("n").value="100";calculate()});
+calculate();drawBifurcation();
+</script>
+</body>
+</html>
