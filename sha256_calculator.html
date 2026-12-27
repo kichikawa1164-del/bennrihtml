@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#080d18">
+<title>SHA-256計算機・探索規模計算</title>
+<style>
+*{box-sizing:border-box}body{margin:0;padding:24px;background:#080d18;color:#fff;font-family:Segoe UI,sans-serif}
+main{max-width:900px;margin:auto}a{color:#00eaff}h1{color:#00eaff;text-shadow:0 0 14px #00bfff}
+.panel{background:#101b2d;border:1px solid #087eaa;border-radius:14px;padding:20px;margin:18px 0}
+label{display:block;margin-top:12px;color:#b9d8e8}
+input,textarea,button{width:100%;padding:12px;margin-top:7px;border-radius:8px;border:1px solid #087eaa;background:#081522;color:white;font-size:16px}
+textarea{min-height:100px;resize:vertical}button{cursor:pointer;background:#003c5b;color:#00eaff;font-weight:bold}
+button:hover{background:#00527a}pre{white-space:pre-wrap;overflow-wrap:anywhere;color:#00eaff}
+.result{font-size:18px;color:#00eaff;overflow-wrap:anywhere}.muted{color:#9bb5c9;font-size:13px;line-height:1.7}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+</style>
+</head>
+<body><main>
+<a href="index.html">← TOOL HUBへ戻る</a>
+<h1>🔐 SHA-256 計算機</h1>
+<p class="muted">文字列のSHA-256ハッシュを計算し、探索候補数や理論上の所要時間を数学的に見積もるツールです。</p>
+<section class="panel">
+<h2>SHA-256 ハッシュ計算</h2>
+<label for="message">計算する文字列</label>
+<textarea id="message" placeholder="ここに文字列を入力"></textarea>
+<button id="hashBtn">SHA-256を計算</button>
+<p>ハッシュ値（256ビット・16進数64桁）</p>
+<pre id="hashOutput" class="result">ここに結果が表示されます</pre>
+<button id="copyBtn">ハッシュ値をコピー</button>
+<p id="hashStatus" class="muted"></p>
+</section>
+<section class="panel">
+<h2>SHA-256 実装テスト</h2>
+<p class="muted">Web Crypto APIのSHA-256を既知のテストベクトルと照合します。</p>
+<button id="testBtn">テストを実行</button>
+<pre id="testOutput" class="result">未実行</pre>
+</section>
+<section class="panel">
+<h2>探索規模・理論時間の計算</h2>
+<p class="muted">候補を実際に生成・照合する機能はありません。候補空間の大きさだけをBigIntで計算します。</p>
+<div class="grid">
+<div><label for="alphabet">文字の種類数</label><input id="alphabet" type="number" min="1" max="1000000" value="26"></div>
+<div><label for="maxLength">最大文字数</label><input id="maxLength" type="number" min="1" max="1000" value="8"></div>
+<div><label for="rate">仮定する速度（回/秒）</label><input id="rate" type="number" min="1" max="1000000000000" value="1000000"></div>
+</div>
+<button id="spaceBtn">候補数を計算</button>
+<div id="spaceOutput" class="result"></div>
+<div id="rows" class="muted"></div>
+</section>
+<footer class="muted">SHA-256は入力から固定長のハッシュ値を作る一方向性ハッシュ関数です。ハッシュ値から元の入力を直接復元する機能はありません。</footer>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const hex=buffer=>Array.from(new Uint8Array(buffer),b=>b.toString(16).padStart(2,"0")).join("");
+async function sha256(text){
+ const data=new TextEncoder().encode(text);
+ return hex(await crypto.subtle.digest("SHA-256",data));
+}
+$("hashBtn").addEventListener("click",async()=>{
+ $("hashStatus").textContent="計算中...";
+ try{$("hashOutput").textContent=await sha256($("message").value);$("hashStatus").textContent="計算完了";}
+ catch(e){$("hashStatus").textContent="エラー: "+e.message;}
+});
+$("copyBtn").addEventListener("click",async()=>{
+ const value=$("hashOutput").textContent;
+ if(!/^[0-9a-f]{64}$/.test(value)){ $("hashStatus").textContent="先にハッシュを計算してください";return;}
+ try{await navigator.clipboard.writeText(value);$("hashStatus").textContent="コピーしました";}
+ catch(e){$("hashStatus").textContent="コピーできませんでした";}
+});
+$("testBtn").addEventListener("click",async()=>{
+ const vectors=[["","e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"],["abc","ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"]];
+ const results=[];
+ for(const [input,expected] of vectors){const actual=await sha256(input);results.push((input||"(空文字列)")+": "+(actual===expected?"PASS":"FAIL"));}
+ $("testOutput").textContent=results.join("\n");
+});
+function fmt(n){const s=n.toString();return s.length>45?s.slice(0,18)+"…（"+s.length+"桁）":s.replace(/\B(?=(\d{3})+(?!\d))/g,",");}
+function sci(n){if(n===0n)return "0";const s=n.toString();return s.length<=16?fmt(n):s[0]+"."+s.slice(1,7)+" × 10^"+(s.length-1);}
+$("spaceBtn").addEventListener("click",()=>{
+ const a=Number($("alphabet").value),m=Number($("maxLength").value),rate=Number($("rate").value);
+ if(!Number.isInteger(a)||a<1||!Number.isInteger(m)||m<1||m>1000||!Number.isFinite(rate)||rate<1){$("spaceOutput").textContent="入力値を確認してください";return;}
+ const A=BigInt(a),R=BigInt(Math.floor(rate));let total=0n,power=1n;const lines=[];
+ for(let k=1;k<=m;k++){power*=A;total+=power;lines.push(k+"文字: "+sci(power));}
+ const seconds=total/R;
+ $("spaceOutput").innerHTML="最大文字数の候補数: "+sci(power)+"<br>1文字から最大文字数までの合計: "+sci(total)+"<br>仮定速度での理論時間: "+sci(seconds)+" 秒";
+ $("rows").textContent=lines.join("\n");
+});
+</script></body></html>
