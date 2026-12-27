@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#080d18">
+<title>複素数・直交形式計算機</title>
+<style>
+*{box-sizing:border-box}body{margin:0;padding:20px;background:radial-gradient(ellipse at top,#12314c,#080d18 65%);color:#fff;font-family:"Segoe UI",sans-serif}main{max-width:850px;margin:auto}.panel{background:#101b2d;border:1px solid #087eaa;border-radius:15px;padding:20px;margin:18px 0;box-shadow:0 0 14px #003c65}h1{text-align:center;color:#00eaff;text-shadow:0 0 14px #008cff}.sub,.note{color:#a9c7dc;line-height:1.7}.back,button{display:inline-block;padding:11px 16px;margin:5px;border:1px solid #00cfff;border-radius:9px;background:#12334d;color:#fff;cursor:pointer;text-decoration:none;font-size:15px}button:hover,.back:hover{background:#075477}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px}label{display:block;color:#a9c7dc}input{width:100%;margin-top:7px;padding:12px;border:1px solid #087eaa;border-radius:8px;background:#071321;color:white;font-size:18px}.actions{display:flex;flex-wrap:wrap;justify-content:center}.result{font-size:clamp(20px,4vw,30px);color:#00eaff;overflow-wrap:anywhere;text-align:center;padding:15px;background:#071321;border-radius:10px}.formula{font-family:Consolas,monospace;color:#bcefff;background:#071321;padding:12px;border-radius:8px;overflow-wrap:anywhere}@media(max-width:550px){body{padding:12px}.panel{padding:14px}}
+</style></head><body><main>
+<a class="back" href="index.html">← TOOL HUBに戻る</a>
+<h1>ℂ 複素数・直交形式計算機</h1><p class="sub" style="text-align:center">足し算・引き算・掛け算・共役複素数を使った割り算</p>
+<section class="panel"><h2>複素数を入力</h2><p class="note">z₁ = a + bi、z₂ = c + di として入力してね。</p>
+<div class="grid">
+<label>z₁ の実部 a<input id="a" type="number" step="any" value="3"></label><label>z₁ の虚部 b<input id="b" type="number" step="any" value="2"></label>
+<label>z₂ の実部 c<input id="c" type="number" step="any" value="1"></label><label>z₂ の虚部 d<input id="d" type="number" step="any" value="-4"></label>
+</div><div class="actions"><button data-op="add">z₁ + z₂</button><button data-op="sub">z₁ − z₂</button><button data-op="mul">z₁ × z₂</button><button data-op="div">z₁ ÷ z₂</button><button id="all">全部計算</button></div></section>
+<section class="panel"><h2>計算結果</h2><div id="results" class="note">演算ボタンを押すと結果が表示されます。</div></section>
+<section class="panel"><h2>割り算の計算方法</h2><p class="note">分母の複素数の共役複素数を分子・分母に掛けるよ。</p><div class="formula">(a+bi)/(c+di) × (c−di)/(c−di)</div><div class="formula">= ((ac+bd) + (bc−ad)i) / (c²+d²)</div><p class="note">したがって、分母は実数になり、答えは直交形式 A + Bi で表せる。z₂ = 0 の場合は割り算できないよ。</p></section>
+</main><script>
+const $=id=>document.getElementById(id);
+const fmt=x=>{if(Object.is(x,-0)||Math.abs(x)<1e-14)return "0";return Number(x.toPrecision(12)).toString()};
+function complex(re,im){if(Math.abs(im)<1e-14)return fmt(re);if(Math.abs(re)<1e-14)return fmt(im)+"i";return fmt(re)+(im<0?" − ":" + ")+fmt(Math.abs(im))+"i"}
+function get(){const v=["a","b","c","d"].map(id=>Number($(id).value));if(v.some(x=>!Number.isFinite(x)))throw Error("すべての入力欄に有効な数値を入力してね。");return v}
+function calc(op){const [a,b,c,d]=get();let re,im,title,detail="";
+if(op==="add"){re=a+c;im=b+d;title="足し算";detail="(a+c) + (b+d)i"}
+if(op==="sub"){re=a-c;im=b-d;title="引き算";detail="(a−c) + (b−d)i"}
+if(op==="mul"){re=a*c-b*d;im=a*d+b*c;title="掛け算";detail="(ac−bd) + (ad+bc)i"}
+if(op==="div"){title="割り算";const den=c*c+d*d;if(den===0)throw Error("z₂ = 0 なので、0で割ることはできません。");re=(a*c+b*d)/den;im=(b*c-a*d)/den;detail="分母 c²+d² = "+fmt(den)+"（共役複素数 c−di を掛けた結果）"}
+return {title,re,im,detail,expression:complex(re,im)}}
+function show(ops){try{$("results").innerHTML=ops.map(op=>{const r=calc(op);return '<div style="padding:12px 0;border-bottom:1px solid #24445a"><h3 style="color:#00eaff">'+r.title+'</h3><div class="result">'+r.expression+'</div><p class="note">'+r.detail+'</p></div>'}).join("")}catch(e){$("results").textContent=e.message}}
+document.querySelectorAll("[data-op]").forEach(btn=>btn.addEventListener("click",()=>show([btn.dataset.op])));
+$("all").addEventListener("click",()=>show(["add","sub","mul","div"]));
+</script></body></html>
