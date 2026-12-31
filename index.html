@@ -261,6 +261,33 @@ footer span {
     min-height: 150px;
   }
 }
+
+/* アカウント */
+.account-panel {
+  max-width: 720px;
+  margin: 0 auto 30px;
+  padding: 22px;
+  background: #101b2d;
+  border: 1px solid #087eaa;
+  border-radius: 16px;
+  box-shadow: 0 0 14px #003c65;
+}
+.account-panel h2 { color: var(--cyan); margin: 0 0 15px; }
+.account-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(220px,1fr)); gap: 16px; }
+.account-panel input, .account-panel select {
+  width: 100%; padding: 11px; margin: 6px 0 10px;
+  border: 1px solid #28617e; border-radius: 8px;
+  background: #081321; color: white; font-size: 15px;
+}
+.account-panel button {
+  padding: 10px 15px; border: 1px solid var(--cyan); border-radius: 8px;
+  background: #003c5b; color: white; cursor: pointer; margin: 4px 4px 4px 0;
+}
+.account-panel button:hover { background: #075477; }
+.account-message { min-height: 22px; color: #9fe8ff; margin-top: 10px; }
+.account-muted { color: var(--sub); font-size: 13px; line-height: 1.6; }
+#account-user { display: none; }
+
 </style>
 </head>
 
@@ -272,6 +299,46 @@ footer span {
 </header>
 
 <main class="container">
+
+  <section class="account-panel" aria-labelledby="account-title">
+    <h2 id="account-title">👤 TOOL HUB アカウント</h2>
+    <div id="account-forms" class="account-grid">
+      <form id="signup-form">
+        <h3>新規登録</h3>
+        <label for="signup-username">ユーザー名</label>
+        <input id="signup-username" maxlength="24" minlength="3" autocomplete="username" required placeholder="3〜24文字">
+        <label for="signup-email">メールアドレス</label>
+        <input id="signup-email" type="email" autocomplete="email" required placeholder="you@example.com">
+        <label for="signup-password">パスワード</label>
+        <input id="signup-password" type="password" minlength="8" autocomplete="new-password" required placeholder="8文字以上">
+        <button type="submit">確認メールを送って登録</button>
+      </form>
+      <form id="login-form">
+        <h3>ログイン</h3>
+        <label for="login-email">メールアドレス</label>
+        <input id="login-email" type="email" autocomplete="email" required>
+        <label for="login-password">パスワード</label>
+        <input id="login-password" type="password" autocomplete="current-password" required>
+        <button type="submit">ログイン</button>
+      </form>
+    </div>
+    <div id="account-user">
+      <p id="account-welcome"></p>
+      <label for="profile-username">ユーザー名</label>
+      <input id="profile-username" maxlength="24" minlength="3">
+      <label for="profile-icon">アイコン</label>
+      <select id="profile-icon">
+        <option>😀</option><option>😎</option><option>🐱</option><option>🐸</option>
+        <option>🦊</option><option>🐼</option><option>🚀</option><option>🧮</option>
+        <option>🎨</option><option>💻</option><option>🌟</option><option>🌀</option>
+      </select>
+      <button id="save-profile" type="button">プロフィールを保存</button>
+      <button id="logout-button" type="button">ログアウト</button>
+    </div>
+    <p id="account-message" class="account-message" role="status" aria-live="polite"></p>
+    <p class="account-muted">メールアドレスはログインと確認に使用し、プロフィールには表示しません。パスワードはSupabase Authが管理します。</p>
+  </section>
+
 
   <section class="stats">
     <div class="stat">
