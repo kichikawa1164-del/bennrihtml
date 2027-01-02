@@ -541,6 +541,8 @@ footer span {
     byId("account-welcome").textContent = profile.avatar_icon + " " + profile.username + " さん、ログイン中";
     byId("profile-username").value = profile.username;
     byId("profile-icon").value = profile.avatar_icon;
+    // ログイン後に管理者権限をサーバーへ確認し、管理者なら統計画面を表示する。
+    await refreshAdminStats();
   }
 
   byId("signup-form").addEventListener("submit", async event => {
