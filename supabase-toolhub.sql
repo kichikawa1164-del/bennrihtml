@@ -171,3 +171,125 @@ $$;
 revoke all on public.profiles from anon, authenticated;
 grant select on public.profiles to authenticated;
 grant update (username, avatar_icon) on public.profiles to authenticated;
+
+
+-- =========================================================
+-- 管理者の自動決定と機能別クリック統計
+-- =========================================================
+
+-- 管理者は1人だけ。最初に username=koasa2546_admin で作成された
+-- profiles の user_id を固定し、後から同名の人が現れても交代しない。
+create table if not exists public.toolhub_admins (
+  singleton boolean primary key default true check (singleton = true),
+  user_id uuid not null unique references auth.users(id) on delete cascade,
+  assigned_at timestamptz not null default now()
+);
+alter table public.toolhub_admins enable row level security;
+revoke all on public.toolhub_admins from anon, authenticated;
+
+create or replace function public.claim_toolhub_admin()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if new.username = 'koasa2546_admin' then
+    insert into public.toolhub_admins(singleton, user_id)
+    values (true, new.id)
+    on conflict (singleton) do nothing;
+  end if;
+  return new;
+end;
+$$;
+
+do $$
+begin
+  if not exists (
+    select 1 from pg_trigger
+    where tgname = 'profiles_claim_toolhub_admin'
+      and tgrelid = 'public.profiles'::regclass
+      and not tgisinternal
+  ) then
+    create trigger profiles_claim_toolhub_admin
+      after insert on public.profiles
+      for each row execute function public.claim_toolhub_admin();
+  end if;
+end
+$$;
+
+-- 既に該当プロフィールが存在する場合も、未設定なら管理者にする。
+insert into public.toolhub_admins(singleton, user_id)
+select true, p.id
+from public.profiles p
+where p.username = 'koasa2546_admin'
+order by p.created_at asc, p.id asc
+limit 1
+on conflict (singleton) do nothing;
+
+create or replace function public.is_toolhub_admin()
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (
+    select 1 from public.toolhub_admins
+    where singleton = true and user_id = auth.uid()
+  );
+$$;
+revoke all on function public.is_toolhub_admin() from public;
+grant execute on function public.is_toolhub_admin() to authenticated;
+
+-- 1機能につき1行で全員分のクリック数を集計する。
+create table if not exists public.tool_click_stats (
+  tool_id text primary key,
+  click_count bigint not null default 0 check (click_count >= 0),
+  last_clicked_at timestamptz not null default now()
+);
+alter table public.tool_click_stats enable row level security;
+revoke all on public.tool_click_stats from anon, authenticated;
+
+-- トップページから呼ぶ。認証していない訪問者のクリックも含めて数える。
+create or replace function public.record_tool_click(p_tool_id text)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if p_tool_id is null or p_tool_id !~ '^[a-z0-9_-]{1,80}$' then
+    raise exception 'Invalid tool id';
+  end if;
+
+  insert into public.tool_click_stats(tool_id, click_count, last_clicked_at)
+  values (p_tool_id, 1, now())
+  on conflict (tool_id) do update
+    set click_count = public.tool_click_stats.click_count + 1,
+        last_clicked_at = now();
+end;
+$$;
+revoke all on function public.record_tool_click(text) from public;
+grant execute on function public.record_tool_click(text) to anon, authenticated;
+
+-- 管理者だけが統計一覧を取得できる。
+create or replace function public.get_toolhub_stats()
+returns table(tool_id text, click_count bigint, last_clicked_at timestamptz)
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if not public.is_toolhub_admin() then
+    raise exception '管理者権限がありません';
+  end if;
+
+  return query
+    select s.tool_id, s.click_count, s.last_clicked_at
+    from public.tool_click_stats s
+    order by s.click_count desc, s.tool_id asc;
+end;
+$$;
+revoke all on function public.get_toolhub_stats() from public;
+grant execute on function public.get_toolhub_stats() to authenticated;
