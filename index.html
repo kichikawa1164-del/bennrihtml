@@ -306,17 +306,15 @@ footer span {
       <form id="signup-form">
         <h3>新規登録</h3>
         <label for="signup-username">ユーザー名</label>
-        <input id="signup-username" maxlength="24" minlength="3" autocomplete="username" required placeholder="3〜24文字">
-        <label for="signup-email">メールアドレス</label>
-        <input id="signup-email" type="email" autocomplete="email" required placeholder="you@example.com">
+        <input id="signup-username" maxlength="24" minlength="3" autocomplete="username" required placeholder="英数字と _・3〜24文字">
         <label for="signup-password">パスワード</label>
         <input id="signup-password" type="password" minlength="8" autocomplete="new-password" required placeholder="8文字以上">
-        <button type="submit">確認メールを送って登録</button>
+        <button type="submit">登録する</button>
       </form>
       <form id="login-form">
         <h3>ログイン</h3>
-        <label for="login-email">メールアドレス</label>
-        <input id="login-email" type="email" autocomplete="email" required>
+        <label for="login-username">ユーザー名</label>
+        <input id="login-username" maxlength="24" autocomplete="username" required>
         <label for="login-password">パスワード</label>
         <input id="login-password" type="password" autocomplete="current-password" required>
         <button type="submit">ログイン</button>
@@ -336,7 +334,7 @@ footer span {
       <button id="logout-button" type="button">ログアウト</button>
     </div>
     <p id="account-message" class="account-message" role="status" aria-live="polite"></p>
-    <p class="account-muted">メールアドレスはログインと確認に使用し、プロフィールには表示しません。パスワードはSupabase Authが管理します。</p>
+    <p class="account-muted">ユーザー名とパスワードでログインします。パスワードはSupabase Authが管理します。メール確認は使用しません。</p>
   </section>
 
 
@@ -501,6 +499,88 @@ footer span {
   © <span>kichikawa1164-del TOOL HUB</span><br>
   All tools are made with HTML.
 </footer>
+
+<!-- Supabase Auth: username-only login uses a synthetic, non-deliverable address internally. -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+(() => {
+  const SUPABASE_URL = "https://pnbibzhjpqjqfvmeqama.supabase.co";
+  const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_29yEe4EmkE0cwJ4FENdahQ_tUMtr3RV";
+  const client = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+  const byId = id => document.getElementById(id);
+  const message = text => { byId("account-message").textContent = text; };
+  const normalizeUsername = value => value.trim().toLowerCase();
+  // Supabase Auth requires email/phone. The .invalid address is not a real mailbox.
+  const internalEmail = username => username + "@users.toolhub.invalid";
+  const validUsername = username => /^[a-z0-9_]{3,24}$/.test(username);
+
+  async function refreshAccount() {
+    const { data: { session } } = await client.auth.getSession();
+    if (!session) {
+      byId("account-forms").style.display = "grid";
+      byId("account-user").style.display = "none";
+      return;
+    }
+    const { data: profile, error } = await client.from("profiles")
+      .select("username, avatar_icon").eq("id", session.user.id).single();
+    if (error) { message("プロフィールを読み込めませんでした: " + error.message); return; }
+    byId("account-forms").style.display = "none";
+    byId("account-user").style.display = "block";
+    byId("account-welcome").textContent = profile.avatar_icon + " " + profile.username + " さん、ログイン中";
+    byId("profile-username").value = profile.username;
+    byId("profile-icon").value = profile.avatar_icon;
+  }
+
+  byId("signup-form").addEventListener("submit", async event => {
+    event.preventDefault();
+    const username = normalizeUsername(byId("signup-username").value);
+    const password = byId("signup-password").value;
+    if (!validUsername(username)) { message("ユーザー名は3〜24文字の英小文字・数字・_で入力してください。"); return; }
+    if (password.length < 8) { message("パスワードは8文字以上にしてください。"); return; }
+    message("登録しています…");
+    const { data, error } = await client.auth.signUp({
+      email: internalEmail(username), password, options: { data: { username } }
+    });
+    if (error) { message("登録できませんでした: " + error.message); return; }
+    if (data.session) { message("登録完了！ログインしました。"); await refreshAccount(); }
+    else { message("登録を受け付けました。Supabaseのメール確認設定をOFFにしてください。"); }
+  });
+
+  byId("login-form").addEventListener("submit", async event => {
+    event.preventDefault();
+    const username = normalizeUsername(byId("login-username").value);
+    const password = byId("login-password").value;
+    if (!validUsername(username)) { message("ユーザー名は3〜24文字の英小文字・数字・_で入力してください。"); return; }
+    message("ログインしています…");
+    const { error } = await client.auth.signInWithPassword({ email: internalEmail(username), password });
+    if (error) { message("ログインできませんでした。ユーザー名とパスワードを確認してください。"); return; }
+    message("ログインしました！");
+    await refreshAccount();
+  });
+
+  byId("save-profile").addEventListener("click", async () => {
+    const username = normalizeUsername(byId("profile-username").value);
+    const avatar_icon = byId("profile-icon").value;
+    if (!validUsername(username)) { message("ユーザー名は3〜24文字の英小文字・数字・_で入力してください。"); return; }
+    const { data: { user } } = await client.auth.getUser();
+    if (!user) { message("ログインしてください。"); return; }
+    const { error } = await client.from("profiles").update({ username, avatar_icon }).eq("id", user.id);
+    if (error) { message("保存できませんでした。ユーザー名が使用済みの可能性があります。"); return; }
+    message("プロフィールを保存しました！");
+    await refreshAccount();
+  });
+
+  byId("logout-button").addEventListener("click", async () => {
+    const { error } = await client.auth.signOut();
+    if (error) { message("ログアウトできませんでした: " + error.message); return; }
+    message("ログアウトしました。");
+    await refreshAccount();
+  });
+
+  client.auth.onAuthStateChange(() => { refreshAccount(); });
+  refreshAccount();
+})();
+</script>
 
 <script>
 const search = document.getElementById("search");
