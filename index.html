@@ -322,8 +322,8 @@ footer span {
     </div>
     <div id="account-user">
       <p id="account-welcome"></p>
-      <label for="profile-username">ユーザー名</label>
-      <input id="profile-username" maxlength="24" minlength="3">
+      <label for="profile-username">ユーザー名（ログインID・変更不可）</label>
+      <input id="profile-username" maxlength="24" minlength="3" readonly>
       <label for="profile-icon">アイコン</label>
       <select id="profile-icon">
         <option>😀</option><option>😎</option><option>🐱</option><option>🐸</option>
@@ -559,12 +559,10 @@ footer span {
   });
 
   byId("save-profile").addEventListener("click", async () => {
-    const username = normalizeUsername(byId("profile-username").value);
     const avatar_icon = byId("profile-icon").value;
-    if (!validUsername(username)) { message("ユーザー名は3〜24文字の英小文字・数字・_で入力してください。"); return; }
     const { data: { user } } = await client.auth.getUser();
     if (!user) { message("ログインしてください。"); return; }
-    const { error } = await client.from("profiles").update({ username, avatar_icon }).eq("id", user.id);
+    const { error } = await client.from("profiles").update({ avatar_icon }).eq("id", user.id);
     if (error) { message("保存できませんでした。ユーザー名が使用済みの可能性があります。"); return; }
     message("プロフィールを保存しました！");
     await refreshAccount();
