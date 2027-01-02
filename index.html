@@ -332,6 +332,18 @@ footer span {
       </select>
       <button id="save-profile" type="button">プロフィールを保存</button>
       <button id="logout-button" type="button">ログアウト</button>
+      <section id="admin-panel" style="display:none;margin-top:22px;padding:16px;border:1px solid #00eaff;border-radius:12px;background:#081321;">
+        <h3 style="color:#00eaff;margin-top:0;">🛡️ 管理者ダッシュボード</h3>
+        <p id="admin-summary">統計を読み込み中…</p>
+        <button id="refresh-admin-stats" type="button">統計を更新</button>
+        <div style="overflow-x:auto;margin-top:12px;">
+          <table style="width:100%;border-collapse:collapse;text-align:left;">
+            <thead><tr><th style="padding:9px;border-bottom:1px solid #28617e;">機能</th><th style="padding:9px;border-bottom:1px solid #28617e;">全員のクリック数</th></tr></thead>
+            <tbody id="admin-stats-body"></tbody>
+          </table>
+        </div>
+        <p class="account-muted">トップページの各ツールカードを押した回数。ログインしていない訪問者も集計対象。</p>
+      </section>
     </div>
     <p id="account-message" class="account-message" role="status" aria-live="polite"></p>
     <p class="account-muted">ユーザー名とパスワードでログインします。パスワードはSupabase Authが管理します。メール確認は使用しません。</p>
@@ -369,7 +381,7 @@ footer span {
   <section class="tools" id="tools">
 
     <a class="tool" data-category="math"
-       href="https://kichikawa1164-del.github.io/bennrihtml/bibunnsekibunn.html">
+       data-tool-id="calculus" href="https://kichikawa1164-del.github.io/bennrihtml/bibunnsekibunn.html">
       <div class="icon">∫</div>
       <h2>微分積分計算機</h2>
       <p>微分・積分を計算するツール。</p>
@@ -377,14 +389,14 @@ footer span {
     </a>
 
     <a class="tool" data-category="math"
-       href="https://kichikawa1164-del.github.io/bennrihtml/logistic_map.html">
+       data-tool-id="logistic-map" href="https://kichikawa1164-del.github.io/bennrihtml/logistic_map.html">
       <div class="icon">🌀</div>
       <h2>ロジスティック写像・カオス計算機</h2>
       <p>反復計算、時系列グラフ、分岐図、リアプノフ指数を表示。</p>
       <span class="open-label">OPEN →</span>
     </a>
 
-    <a class="tool" data-category="math" href="https://kichikawa1164-del.github.io/bennrihtml/complex_rectangular_calculator.html">
+    <a class="tool" data-category="math" data-tool-id="complex-calculator" href="https://kichikawa1164-del.github.io/bennrihtml/complex_rectangular_calculator.html">
       <div class="icon">ℂ</div>
       <h2>複素数・直交形式計算機</h2>
       <p>複素数の足し算・引き算・掛け算・共役複素数を使った割り算。</p>
@@ -392,7 +404,7 @@ footer span {
     </a>
 
 
-    <a class="tool" data-category="file" href="https://kichikawa1164-del.github.io/bennrihtml/sha256_calculator.html">
+    <a class="tool" data-category="file" data-tool-id="sha256" href="https://kichikawa1164-del.github.io/bennrihtml/sha256_calculator.html">
       <div class="icon">🔐</div>
       <h2>SHA-256計算機</h2>
       <p>SHA-256ハッシュ計算、テストベクトル検証、候補空間と理論時間の計算。</p>
@@ -400,7 +412,7 @@ footer span {
     </a>
 
     <a class="tool" data-category="color"
-       href="https://kichikawa1164-del.github.io/bennrihtml/kara-pikka-.html">
+       data-tool-id="color-picker" href="https://kichikawa1164-del.github.io/bennrihtml/kara-pikka-.html">
       <div class="icon">🎨</div>
       <h2>カラーピッカー</h2>
       <p>色を選んでカラーコードを取得。</p>
@@ -408,7 +420,7 @@ footer span {
     </a>
 
     <a class="tool" data-category="math"
-       href="https://kichikawa1164-del.github.io/bennrihtml/keisannki.html">
+       data-tool-id="bigint-calculator" href="https://kichikawa1164-del.github.io/bennrihtml/keisannki.html">
       <div class="icon">🔢</div>
       <h2>巨大数計算機</h2>
       <p>大きな整数を計算するBIGINT電卓。</p>
@@ -416,7 +428,7 @@ footer span {
     </a>
 
     <a class="tool" data-category="math"
-       href="https://kichikawa1164-del.github.io/bennrihtml/soinnsuu.html">
+       data-tool-id="factorization" href="https://kichikawa1164-del.github.io/bennrihtml/soinnsuu.html">
       <div class="icon">🔍</div>
       <h2>素因数分解</h2>
       <p>数を素因数に分解するツール。</p>
@@ -424,7 +436,7 @@ footer span {
     </a>
 
     <a class="tool" data-category="file"
-       href="https://kichikawa1164-del.github.io/bennrihtml/じっぷふぁいる.html">
+       data-tool-id="zip-maker" href="https://kichikawa1164-del.github.io/bennrihtml/じっぷふぁいる.html">
       <div class="icon">📦</div>
       <h2>ZIPファイルメーカー</h2>
       <p>ファイルをZIP形式にまとめる。</p>
@@ -432,7 +444,7 @@ footer span {
     </a>
 
     <a class="tool" data-category="math"
-       href="https://kichikawa1164-del.github.io/bennrihtml/そすうみつけたい.html">
+       data-tool-id="prime-generator" href="https://kichikawa1164-del.github.io/bennrihtml/そすうみつけたい.html">
       <div class="icon">🧮</div>
       <h2>素数ジェネレーター</h2>
       <p>指定した範囲の素数を探す。</p>
@@ -440,7 +452,7 @@ footer span {
     </a>
 
     <a class="tool" data-category="math"
-       href="https://kichikawa1164-del.github.io/bennrihtml/円周率.html">
+       data-tool-id="pi-calculator" href="https://kichikawa1164-del.github.io/bennrihtml/円周率.html">
       <div class="icon">π</div>
       <h2>円周率計算機</h2>
       <p>円周率を指定した桁数まで計算。</p>
@@ -448,7 +460,7 @@ footer span {
     </a>
 
     <a class="tool" data-category="art"
-       href="https://kichikawa1164-del.github.io/bennrihtml/本格的ドット絵.html">
+       data-tool-id="pixel-editor" href="https://kichikawa1164-del.github.io/bennrihtml/本格的ドット絵.html">
       <div class="icon">🟦</div>
       <h2>本格的ドット絵エディター</h2>
       <p>ドット絵を描いて保存できる。</p>
@@ -456,7 +468,7 @@ footer span {
     </a>
 
       <a class="tool" data-category="math"
-       href="https://kichikawa1164-del.github.io/bennrihtml/newton_sqrt.html">
+       data-tool-id="newton-sqrt" href="https://kichikawa1164-del.github.io/bennrihtml/newton_sqrt.html">
       <div class="icon">√</div>
       <h2>ニュートン法平方根計算機</h2>
       <p>ニュートン法とBigIntで平方根を最大500桁まで計算。</p>
@@ -465,7 +477,7 @@ footer span {
 
   
     <a class="tool" data-category="math"
-       href="https://kichikawa1164-del.github.io/bennrihtml/newton_e.html">
+       data-tool-id="newton-e" href="https://kichikawa1164-del.github.io/bennrihtml/newton_e.html">
       <div class="icon">e</div>
       <h2>ニュートン法ネイピア数計算機</h2>
       <p>ニュートン法とBigIntでネイピア数 e を最大1000桁まで計算。</p>
@@ -473,7 +485,7 @@ footer span {
     </a>
 
     <a class="tool" data-category="math"
-       href="https://kichikawa1164-del.github.io/bennrihtml/newton_constants.html">
+       data-tool-id="newton-constants" href="https://kichikawa1164-del.github.io/bennrihtml/newton_constants.html">
       <div class="icon">π φ</div>
       <h2>ニュートン法定数計算機</h2>
       <p>ニュートン法で円周率 π と黄金比 φ を最大500桁まで計算。</p>
@@ -481,7 +493,7 @@ footer span {
     </a>
 
     <a class="tool" data-category="art"
-       href="https://kichikawa1164-del.github.io/bennrihtml/ultimate_pixel_studio.html">
+       data-tool-id="pixel-studio-100" href="https://kichikawa1164-del.github.io/bennrihtml/ultimate_pixel_studio.html">
       <div class="icon">🧩</div>
       <h2>ULTIMATE PIXEL STUDIO 100</h2>
       <p>100作品管理・自動保存・番号指定で続きから再開。PNG出力やバックアップにも対応。</p>
@@ -573,6 +585,49 @@ footer span {
     if (error) { message("ログアウトできませんでした: " + error.message); return; }
     message("ログアウトしました。");
     await refreshAccount();
+  });
+
+  const toolNames = {"calculus":"微分積分計算機","logistic-map":"ロジスティック写像・カオス計算機","complex-calculator":"複素数・直交形式計算機","sha256":"SHA-256計算機","color-picker":"カラーピッカー","bigint-calculator":"巨大数計算機","factorization":"素因数分解","zip-maker":"ZIPファイルメーカー","prime-generator":"素数ジェネレーター","pi-calculator":"円周率計算機","pixel-editor":"本格的ドット絵エディター","newton-sqrt":"ニュートン法平方根計算機","newton-e":"ニュートン法ネイピア数計算機","newton-constants":"ニュートン法定数計算機","pixel-studio-100":"ULTIMATE PIXEL STUDIO 100"};
+  async function refreshAdminStats() {
+    const panel = byId("admin-panel");
+    const { data, error } = await client.rpc("get_toolhub_stats");
+    if (error) { panel.style.display = "none"; return; }
+    panel.style.display = "block";
+    const rows = data || [];
+    const totalClicks = rows.reduce((sum, row) => sum + Number(row.click_count || 0), 0);
+    byId("admin-summary").textContent = "全機能合計クリック数: " + totalClicks.toLocaleString() + " 回";
+    byId("admin-stats-body").replaceChildren();
+    const allIds = Object.keys(toolNames);
+    allIds.forEach(id => {
+      const row = rows.find(item => item.tool_id === id);
+      const tr = document.createElement("tr");
+      const name = document.createElement("td");
+      const count = document.createElement("td");
+      name.textContent = toolNames[id];
+      count.textContent = Number(row?.click_count || 0).toLocaleString() + " 回";
+      name.style.padding = count.style.padding = "9px";
+      name.style.borderBottom = count.style.borderBottom = "1px solid #18344b";
+      tr.append(name, count);
+      byId("admin-stats-body").append(tr);
+    });
+  }
+
+  byId("refresh-admin-stats").addEventListener("click", refreshAdminStats);
+
+  // 各ツールカードのクリックを記録してからページを開く。
+  document.querySelectorAll(".tool[data-tool-id]").forEach(card => {
+    card.addEventListener("click", async event => {
+      event.preventDefault();
+      const destination = card.href;
+      try {
+        await Promise.race([
+          client.rpc("record_tool_click", { p_tool_id: card.dataset.toolId }),
+          new Promise(resolve => setTimeout(resolve, 1800))
+        ]);
+      } finally {
+        window.location.href = destination;
+      }
+    });
   });
 
   client.auth.onAuthStateChange(() => { refreshAccount(); });
